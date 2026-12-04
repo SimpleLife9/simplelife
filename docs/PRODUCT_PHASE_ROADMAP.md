@@ -53,13 +53,27 @@ This is a preparation phase, not a new product module. It prevents new features 
 - Cross-archive normalized duplicate discovery without automatic merge/deletion.
 - Secure processing queue, bounded retries, leases, authenticated worker and scheduled-dispatcher endpoint.
 - Recoverable 30-day trash, followed by bounded physical purge and privacy-safe audit metadata.
-- Desktop/mobile web flows and automated PostgreSQL/RLS/Edge Runtime regression.
+- Desktop/mobile web flows, local Whisper.cpp voice transcription, encrypted offline persistence and idempotent synchronization.
+- First-party statistical Inbox classifier (`inbox-tfidf-hybrid-v1`), trained only on synthetic examples; advisory-only, no external inference provider, no automatic destination creation.
 
 **Dependency:** Agenda event contracts exist and Inbox creates Events through the authenticated Agenda writer. Habit and Request destination workflows remain in their later phases.
 
-**Implementation status — 23 November 2026: INTEGRATION IN PROGRESS / NOT CLOSED.** PR [#97](https://github.com/SimpleLife9/simplelife/pull/97) contains the text capture/processing/review flow, Agenda Event linkage, existing Goal/Subgoal/Project linkage, global indexed search, owner-isolated duplicate discovery, bounded retry dispatcher and 30-day retention purge. The processor is deterministic and heuristic, not a real AI model. Latest commit and exact-SHA CI are still under validation; no PASS is claimed until the final run succeeds.
+**Implementation status — 4 December 2026: IMPLEMENTED IN DEV / RELEASE NOT CLOSED.**
+- PR [#97](https://github.com/SimpleLife9/simplelife/pull/97) contains the Inbox capture/review/search/provenance/retention pipeline, private voice lifecycle, local Whisper.cpp persistence, encrypted offline vault/sync and the first-party statistical classifier.
+- The exact PR HEAD recorded in GitHub is `bce1df08d9335a84fd0455c0f49806c3597df646`; exact-SHA CI #1016 is SUCCESS (51/51 steps). The run includes 203/203 unit tests, 58/58 browser/mobile checks, 115/115 Deno tests, ephemeral Postgres/RLS and Inbox SQL suites, Edge Runtime, production build, PWA cold-start and Preview exact-build checks.
+- The statistical model is a private, bundled TF-IDF + multinomial logistic-regression classifier trained on synthetic Spanish/English examples. Its score is not calibrated probability; low-confidence or conflicting cues request clarification. Suggestions remain advisory and require user review.
+- Simplelife_dev has the worker and process functions ACTIVE (v2), JWT modes preserved, the local-transcription migration applied, and five processing runs recorded as succeeded. The remote STT queue migration remains unapplied and its worker disabled by design.
+- Owner acceptance records local Whisper transcription and save on Android, offline capture/sync on PC and Android, and browser-level Android offline cold reload. No private audio is routed to external inference.
 
-**Open exit gates:** voice recording and transcription with a private audio lifecycle and approved provider/region/retention; actual AI model/provider and credentials; encrypted offline persistence, recovery and conflict resolution; hosted schedule plus secret for retry/purge invocation; owner acceptance on desktop and a physical Android device. No merge, hosted migration, function deployment or release has been performed. Do not close this phase or advance to Phase 3 until those gates have evidence or an explicit owner-approved deferral.
+**Open exit gates — Phase 2 is not yet certified closed:**
+1. Reconcile the PR branch with current `main` (comparison reports diverged, 495 commits ahead and 2 behind); do not merge the historical branch wholesale.
+2. Obtain a new exact-HEAD CI run after reconciliation and an independent human code review. The PR is still OPEN/DRAFT and has no independent review submission.
+3. Run a hosted authenticated synthetic end-to-end request against the deployed DEV worker/process functions; CI's local Edge Runtime tests do not replace this.
+4. Complete the remaining physical Android hardware-radio-off/airplane-mode cold-start and reconnect/idempotent retry acceptance. Browser DevTools offline emulation is not equivalent.
+5. Retry recovery-key rotation locally. Recovery-key restore is recorded PASS; rotation is not, and the previous key remains valid.
+6. Verify the owner-facing classifier correction/rejection flow on the deployed Preview/DEV build and confirm it never creates destinations automatically.
+
+**Release boundary:** no production migration or deployment. No remote transcription provider, billing, ARIA unpause, or private-audio transmission. Phase 3 ARIA Planner remains out of scope for Phase 2.
 
 ### Phase 3 — ARIA intelligent planner (Vision Phase C)
 
