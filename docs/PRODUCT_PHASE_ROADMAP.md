@@ -58,23 +58,22 @@ This is a preparation phase, not a new product module. It prevents new features 
 
 **Dependency:** Agenda event contracts exist and Inbox creates Events through the authenticated Agenda writer. Habit and Request destination workflows remain in their later phases.
 
-**Implementation status — 4 December 2026: IMPLEMENTED IN DEV / RELEASE NOT CLOSED.**
-- PR [#97](https://github.com/SimpleLife9/simplelife/pull/97) contains the Inbox capture/review/search/provenance/retention pipeline, private voice lifecycle, local Whisper.cpp persistence, encrypted offline vault/sync and the first-party statistical classifier.
-- The latest PR HEAD recorded in GitHub at this reconciliation is `2d0584b952171b1146b5a42cf2bc621d6cc9f7bd`. CI #1016 is historical and passed on the older exact HEAD `bce1df08d9335a84fd0455c0f49806c3597df646`; no workflow run or combined status is currently recorded for the latest HEAD. Do not represent the older run as certification of the current commit.
-- The implementation includes the first-party bundled TF-IDF + multinomial logistic-regression classifier `inbox-tfidf-hybrid-v1`, trained only on synthetic Spanish/English examples. It is not ARIA or a generative model, does not call a third-party inference API, and does not create destinations. Its score is not a calibrated probability; low-confidence or conflicting cues request clarification. All proposals remain advisory and require owner review. The DEV deployment/owner-facing correction and rejection acceptance for this exact classifier revision must be evidenced before closeout.
-- Simplelife_dev has the worker and process functions ACTIVE (v2), JWT modes preserved, the local-transcription migration applied, and five processing runs recorded as succeeded. The remote STT queue migration remains unapplied and its worker disabled by design.
-- Owner acceptance records local Whisper transcription and save on Android, offline capture/sync on PC and Android, and browser-level Android offline cold reload. No private audio is routed to external inference. Phase 3 ARIA Planner and mission execution are not Phase 2 dependencies.
+**Implementation status — 4 December 2026: IMPLEMENTED IN DEV / INTEGRATION CI PASS / RELEASE NOT CLOSED.**
+- Clean-history integration candidate: [PR #101](https://github.com/SimpleLife9/simplelife/pull/101), branch `phase2-clean-integration-20261204`, based directly on `main` at `891db9b11deba03a4142d1731f0d6789f1c013b9`. Its initial integration commit `987552875504fcc3987b3fca108598d785984083` contains 131 changed paths as one commit; compare was 1 ahead / 0 behind. The historical source PR #97 remains open for traceability and is not the release candidate.
+- Exact-HEAD CI [run #47391395136](https://github.com/SimpleLife9/simplelife/actions/runs/47391395136) completed SUCCESS on `987552875504fcc3987b3fca108598d785984083`. All job steps passed, including unit, browser/mobile, ephemeral Postgres/RLS/migration, Deno dependency, local Edge Runtime, production build, PWA cold-start offline and Cloudflare Preview cold-launch checks. This is code/CI evidence, not owner acceptance or production certification.
+- The first-party bundled classifier `inbox-tfidf-hybrid-v1` uses TF-IDF + multinomial logistic regression, trained only on synthetic Spanish/English examples. It is advisory-only, its score is not a calibrated probability, ambiguity requests clarification, and no destination is created automatically. The deployed DEV worker v2 bundle includes the classifier module and model artifact. Owner-facing correction/rejection acceptance for this exact Preview/DEV build is still open.
+- DEV `inbox-processing-worker` v2 and `inbox-processing-process` v2 are ACTIVE with their intended secret-only / JWT authentication modes. The local-transcription migration is applied. The remote STT queue migration remains unapplied and its worker disabled; no external provider or paid inference is used.
+- Existing owner records confirm local Whisper.cpp transcription and saving, desktop/Android offline capture/sync, and browser-level Android offline cold reload. No private audio is routed to external inference. Phase 3 ARIA Planner/mission execution is out of Phase 2 scope.
 
 **Open exit gates — Phase 2 is not yet certified closed:**
-1. Reconcile the PR branch with current `main` (comparison reports diverged, 497 commits ahead and 2 behind); do not merge the historical branch wholesale.
-2. Obtain a new exact-HEAD CI run after reconciliation and an independent human code review. The PR is still OPEN/DRAFT and has no independent review submission.
-3. Run a hosted authenticated synthetic end-to-end request against the deployed DEV worker/process functions; CI's local Edge Runtime tests do not replace this.
-4. Complete the remaining physical Android hardware-radio-off/airplane-mode cold-start and reconnect/idempotent retry acceptance. Browser DevTools offline emulation is not equivalent.
-5. Retry recovery-key rotation locally. Recovery-key restore is recorded PASS; rotation is not, and the previous key remains valid.
-6. Verify the owner-facing classifier correction/rejection flow on the deployed Preview/DEV build and confirm it never creates destinations automatically.
+1. Independent human code review of the 131-file clean integration PR #101. No review submission or review thread is recorded; author self-approval is not a substitute.
+2. Hosted authenticated synthetic E2E against the newly deployed DEV worker/process revision. Local Edge Runtime CI and prior scheduler tests do not prove this exact hosted authenticated path.
+3. Owner-facing classifier correction/rejection acceptance in Preview/DEV, including confirmation that proposals never create destinations automatically.
+4. Physical Android hardware airplane-mode/radio-off cold-start and reconnect/idempotent retry. Browser DevTools offline emulation is not equivalent.
+5. Recovery-key rotation acceptance. Recovery-key restore is recorded PASS; rotation remains unverified and the previous key remains valid.
+6. Exact-HEAD CI must be rerun if any source changes are made after the passing integration commit.
 
-**Release boundary:** no production migration or deployment. No remote transcription provider, billing, ARIA unpause, or private-audio transmission. Phase 3 ARIA Planner remains out of scope for Phase 2.
-
+**Release boundary:** PR #101 remains OPEN/DRAFT pending independent review and owner/device acceptance. No production migration or deployment. No remote transcription provider, billing, ARIA unpause, or private-audio transmission.
 ### Phase 3 — ARIA intelligent planner (Vision Phase C)
 
 **Objective:** turn tasks, events, availability and user preferences into an explainable daily plan.
