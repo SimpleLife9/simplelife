@@ -527,7 +527,7 @@ The owner delegated the route choice. Use a first-party statistical classifier i
 ### Remaining exit gates (not waived)
 1. Exact-SHA CI for the classifier artifact import, owner worker, scheduled dispatcher, Edge Runtime, SQL lifecycle and Preview.
 2. DEV deployment only after CI is fully green, followed by synthetic classification and owner-review workflow verification without creating destinations automatically.
-3. Physical Android airplane-mode cold-start, reconnect/idempotent sync retry after radio-off and recovery-key restore/rotation. Browser-level DevTools offline emulation passed, but physical radio-off behavior and recovery-key restore/rotation remain unverified.
+3. Physical Android Wi-Fi interruption/recovery and idempotent synchronization have a partial PASS (28 Nov). The test did not directly measure every radio or a full airplane-mode/radio-off cold start, so that exact acceptance remains open. Recovery-key restore PASS; recovery-key rotation NOT PASS because the confirmation phrase was rejected before rotation. The previous recovery key remains valid; retry rotation locally.
 4. Independent human code review and merge/release decision for PR #97. Repository history currently shows only the owner as a code contributor; the PR has no independent review. The author must not self-approve.
 
 **Closeout remains OPEN.** A passing Node suite/build is not an Edge Runtime deployment, and a physical transcript save does not certify the remaining Android offline/recovery flows. Production remains untouched.
@@ -560,7 +560,7 @@ The owner delegated the route choice. Use a first-party statistical classifier i
 
 ### Remaining Phase 2 exit gates
 
-- Physical Android hardware airplane-mode cold-start, reconnect and idempotent retry; recovery-key restore/rotation remains unverified. Browser-level DevTools offline emulation is not a substitute for hardware radio-off acceptance.
+- Physical Android Wi-Fi interruption/recovery and idempotent synchronization have a partial PASS (28 Nov), but true airplane-mode/radio-off cold-start remains unverified. Recovery-key restore is PASS; rotation is NOT PASS / retry required locally. The previous key remains valid. Browser-level DevTools offline emulation is not a substitute for hardware radio-off acceptance.
 - An independent human code review of PR #97. The author must not self-approve; no independent review submission or inline review thread was present at this checkpoint.
 - PR #97 remains OPEN / DRAFT / NOT MERGED and the branch is two commits behind `main`. Do not merge or release until the branch is reconciled, exact-HEAD CI is green, and the independent review/release gate is satisfied.
 - Production remains untouched. This checkpoint records progress; it does not close Phase 2.
