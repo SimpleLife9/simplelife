@@ -276,3 +276,34 @@ The finalization RPC is service-role-only. The legacy authenticated RPC that acc
 The owner unlocked the private vault locally. On Samsung SM-A165M / Android 17 / Chrome 158, all three previously pending private audio assets were transcribed with the pinned local Whisper.cpp WASM model and each transcript was saved through the explicit **Guardar transcripción como captura** action. Two encrypted pending offline captures were synchronized through the app's normal owner action. A read-only DEV catalog query confirms three new voice captures, each synced, each with exactly one source part, each still `needs_review`; all three associated private audio assets are `transcribed` with provider `whisper.cpp-local`. Five total voice assets are linked to five voice captures. Original private audio objects were not read into the audit output, replaced, or deleted; no external STT/provider was called. The private transcript contents were not copied into logs or the audit record.
 
 **Additional Android offline evidence (browser-level):** On the Samsung SM-A165M, a newly created Chrome target was reloaded with DevTools network conditions explicitly offline. The PWA completed the cold reload with navigator.onLine=false, its Service Worker controlling the page, cache simplelife-shell-v13 present, document title SimpleLife, and Inbox navigation available; the offline status UI was visible. The original Inbox tab was preserved. This is a real Android Chrome/Service Worker cold reload under browser-level offline network emulation, not a device airplane-mode/radio-off test. **Still outstanding:** true hardware airplane-mode cold start and reconnect/idempotent retry after that hardware-offline restart; recovery-key restore/rotation has not been evidenced.
+
+
+## 18. Authoritative implementation and release checkpoint — 4 December 2026
+
+This section supersedes earlier status statements in this document where they conflict with the December 4 clean integration and classifier rollout.
+
+### Accepted Phase 2 classification contract
+
+- Processor: `inbox-tfidf-hybrid-v1`, a first-party TF-IDF + multinomial logistic-regression classifier trained only on synthetic Spanish/English examples.
+- The score is an uncalibrated ranking score, not a probability. Low score, small top-class margin or competing explicit cues require clarification.
+- Results are advisory and remain unreviewed until the owner acts. Classification must never create a destination automatically. The owner may select a supported destination explicitly; unsupported Request/Habit destination types remain unavailable rather than silently creating records.
+- Private capture text is not sent to third-party inference providers. No provider credentials, paid inference, ARIA mission execution or external model route is required for Phase 2.
+- Voice transcription is on-device with the pinned Whisper.cpp runtime. The remote transcription queue migration remains unapplied and the remote worker disabled.
+
+### Integration evidence
+
+- Clean-history candidate: [PR #101](https://github.com/SimpleLife9/simplelife/pull/101), branch `phase2-clean-integration-20261204`, based on `main` at `891db9b11deba03a4142d1731f0d6789f1c013b9`.
+- The integration contains 131 changed paths. Current branch history and exact HEAD are recorded in `docs/PHASE_2_OWNER_ACCEPTANCE.md`.
+- Exact-HEAD CI #47393473167 passed on `01c6a9ce5fd13b095fdc9ddbf81539f56fdc8dbb`, including SQL/RLS/migration tests, actual local Edge Runtime processing tests, browser/mobile tests, production build, PWA cold-start and Cloudflare Preview full-browser-restart cold launch.
+- A subsequent roadmap correction moved HEAD to `32f1923f02aa5d8a0e7a2650324bb150b45f1238`; CI #47394527909 was running at the time of this update. This specification update itself also requires exact-HEAD CI before merge.
+- DEV worker/process bundle parity was checked against the candidate source. Classifier source and model artifact match exactly; handler differences are limited to Supabase packaging rewrites of relative imports. No private capture content was inspected.
+
+### Release gates — still open
+
+1. Independent human code review of PR #101. The author must not approve their own work.
+2. Hosted authenticated synthetic E2E against the deployed DEV process/worker v2. CI's local Edge Runtime and source parity are not equivalent.
+3. Owner acceptance of the live DEV/Preview classifier suggestion, correction/rejection and no-automatic-destination flow. Existing browser tests use synthetic mocked proposals.
+4. Physical Android radio-off/airplane-mode cold start and reconnect/idempotent retry.
+5. Physical Android recovery-key rotation acceptance on the actual vault. Automated unit and browser rotation tests pass, but the physical owner attempt remains unverified.
+
+**Release decision:** PR #101 remains OPEN / Ready for review / NOT MERGED. Phase 2 is not closed until all gates above are evidenced and exact-HEAD CI passes after the final documentation changes. Production remains untouched.
