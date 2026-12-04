@@ -1,6 +1,10 @@
 # Phase 2 — Owner Acceptance (Desktop + Physical Android)
 
-**Authoritative status (updated 27 Nov 2026 AST):** PR #97 HEAD is `21b6d228dfe7f9105bbb2635bffd8270c3247af7`; GitHub Actions CI #1024 [SUCCESS](https://github.com/SimpleLife9/simplelife/actions/runs/46095529104). Unit tests 206/206 PASS; browser/mobile smoke PASS; ephemeral Supabase/Postgres/RLS/migration suites PASS; Agenda and Inbox Edge Runtime smokes PASS; production asset build, offline PWA cold-start and Cloudflare Preview cold-launch after full browser restart PASS. ROBVG Windows on the same exact SHA: `npm test` 206/206 and `npm run build` PASS. The Windows-only CRLF test issue is fixed by normalizing header line endings in the test; no application runtime behavior changed. Physical Android acceptance: Samsung SM-A165M, Android 17, Chrome 158.0.8127.92; 3/3 owner-authorized private recordings were transcribed locally with Whisper.cpp. No transcript was saved as a new capture; original audio assets were not modified or deleted. A fresh independent Preview tab opened with the owner session, Service Worker control and Dashboard → Inbox navigation without a manual refresh. PR #97 remains OPEN / DRAFT / NOT MERGED; Preview only; no production deployment. **Phase 2 is still OPEN:** model-backed Inbox classification is not active (the processor remains deterministic/heuristic and ARIA's mission-budget guard is not LIVE); Android review/save persistence for a local transcript has not been tested. ARIA Planner is Phase 3.
+**Authoritative status (4 December 2026, 13:25 AST):** Phase 2 implementation is in clean-history candidate [PR #101](https://github.com/SimpleLife9/simplelife/pull/101), branch `phase2-clean-integration-20261204`, current HEAD `4cfdad5fdf0c9bd513932a00599c1cd32257429c` (7 commits ahead / 0 behind `main`, 131 changed paths). Exact-HEAD CI [#47395572262](https://github.com/SimpleLife9/simplelife/actions/runs/47395572262) is SUCCESS with all steps passed. PR is OPEN / Ready for review / NOT MERGED; independent reviews and review threads: 0. This document's older dated checklists and snapshots are retained as historical evidence; this current summary governs what remains to close Phase 2.
+
+**Current verified PASS:** local Whisper.cpp transcription and save in Preview; DEV processing worker/process source parity and deployed v2 revisions; first-party synthetic-data-only `inbox-tfidf-hybrid-v1` advisory classifier; exact-HEAD CI including unit, browser/mobile, SQL/RLS/migrations, local Edge Runtime, production build, PWA offline cold-start and Cloudflare Preview cold-launch. Classifier proposals remain unreviewed until the owner acts and never create destinations automatically. Remote voice-transcription queue migration is unapplied and remote worker disabled.
+
+**Remaining owner/release gates:** (1) independent human code review; (2) hosted authenticated synthetic E2E against DEV worker/process v2; (3) owner-facing live classifier suggestion, correction/rejection and no-auto-destination acceptance; (4) physical Android airplane-mode/radio-off cold start and reconnect/idempotent retry; (5) physical Android recovery-key rotation acceptance. Automated/browser tests, local Edge Runtime CI and source read-back do not replace these hosted or physical checks. No production deployment/migration, RLS/ACL/secret changes, remote STT, paid inference, ARIA mission execution or private-audio transmission.
 **Target:** SimpleLife DEV deployment from the final exact PR #97 SHA.
 **Required evidence:** final deployed SHA, desktop browser/version, Android model + Android version + browser/PWA mode, date, and owner PASS/FAIL for each section.
 
@@ -425,7 +429,7 @@ Keep the transcription worker disabled/fail-closed. The five private originals r
 - **Owner gate remains OPEN:** the automated regression validates the mechanism; an owner opening the latest Preview after this exact build without a manual refresh has not yet been confirmed. Do not clear site data or reset the offline vault to test it.
 - No merge, production deploy, hosted Supabase mutation, external provider request, paid billing, mission execution or cron reactivation.
 
-## 30. Phase 2 closeout decision — still OPEN
+## 30. Historical Phase 2 closeout checkpoint — 27 November 2026 (superseded by authoritative status above)
 
 - **PASS:** text/voice capture foundation, private audio lifecycle, local Whisper transcription/save in Preview, Inbox review/organization/provenance, search/deduplication/trash, idempotent processing/scheduler in DEV, encrypted offline vault and owner-confirmed Android/PC offline flows, including PC interrupted retry.
 - **OPEN:** model-backed Inbox classification through an approved and budget-governed ARIA route; explicit review/save persistence of a locally transcribed Android recording; and review/merge/release of PR #97. Physical Android Whisper inference is PASS 3/3, and the owner-session Preview navigation Dashboard → Inbox is PASS in a fresh Android tab without a manual refresh.
@@ -621,3 +625,13 @@ This section supersedes the older PR #97 / Draft status and the prior six-gate c
 ### Release boundary
 
 No production deployment, production migration, remote transcription provider, paid inference, ARIA mission execution, secret change, or private-audio transmission. The remote voice transcription queue migration remains unapplied and its worker disabled. Do not merge or declare Phase 2 closed until every remaining gate is evidenced and exact-HEAD CI is green after the final documentation commit.
+
+
+## 34. Current release checkpoint — 4 December 2026 AST
+
+- Current clean integration PR: [#101](https://github.com/SimpleLife9/simplelife/pull/101), branch `phase2-clean-integration-20261204`, HEAD `4cfdad5fdf0c9bd513932a00599c1cd32257429c`.
+- Branch comparison: 7 commits ahead / 0 behind `main`; 131 paths changed.
+- Exact-HEAD CI [#47395572262](https://github.com/SimpleLife9/simplelife/actions/runs/47395572262): SUCCESS, all steps passed.
+- DEV bundle parity confirmed for classifier/model and worker/process handlers (only expected Supabase relative-import packaging rewrites). Worker v2 uses internal secret auth; process v2 requires JWT. Remote STT queue remains unapplied/disabled.
+- PR description and current Phase 2 spec/roadmap were synchronized with this state. No independent review is recorded.
+- Phase 2 remains OPEN pending the five gates in the authoritative status at the top. No merge or production deployment is authorized by this checkpoint.
