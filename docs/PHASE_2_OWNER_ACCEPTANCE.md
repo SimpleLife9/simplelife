@@ -564,3 +564,33 @@ The owner delegated the route choice. Use a first-party statistical classifier i
 - An independent human code review of PR #97. The author must not self-approve; no independent review submission or inline review thread was present at this checkpoint.
 - PR #97 remains OPEN / DRAFT / NOT MERGED and the branch is two commits behind `main`. Do not merge or release until the branch is reconciled, exact-HEAD CI is green, and the independent review/release gate is satisfied.
 - Production remains untouched. This checkpoint records progress; it does not close Phase 2.
+
+## 36. Clean integration checkpoint — 4 December 2026 (AST)
+
+This checkpoint is authoritative for the clean integration candidate and supersedes earlier status lines that referred only to PR #97 or pre-classifier architecture.
+
+### Integration and automated evidence
+
+- Clean integration PR: [#101](https://github.com/SimpleLife9/simplelife/pull/101), branch `phase2-clean-integration-20261204`, based on `main` at `891db9b11deba03a4142d1731f0d6789f1c013b9`.
+- Initial integration commit: `987552875504fcc3987b3fca108598d785984083`; one commit ahead / zero behind main, 131 changed paths.
+- Exact-HEAD GitHub Actions [run #47391395136](https://github.com/SimpleLife9/simplelife/actions/runs/47391395136): **SUCCESS** on that exact SHA. All steps completed successfully: unit tests, browser/mobile smoke, opt-in live-smoke guard, pinned Deno dependency graph, IANA resolver tests, ephemeral Supabase/Postgres bootstrap, all Inbox and Agenda SQL/RLS suites, local Edge Runtime authentication and processing tests, production build, PWA offline cold-start, Cloudflare Preview exact-build and cold-launch.
+- This CI result is not a substitute for a real owner-device test, independent review, or hosted authenticated request against the exact DEV deployment.
+
+### Classifier architecture and DEV deployment
+
+- Phase 2 classifier is first-party `inbox-tfidf-hybrid-v1`, a bundled TF-IDF + multinomial logistic-regression artifact trained only on synthetic Spanish/English data. Its score is not a calibrated probability. Low-confidence or conflicting cues request clarification.
+- Proposals remain advisory and unreviewed until owner action. No Event, Task, Habit, Goal, Project, Request or other destination is created automatically by classification.
+- The deployed DEV `inbox-processing-worker` v2 source includes `_shared/inbox-rule-classifier.ts` and `_shared/inbox-tfidf-model.json`; its handler imports and invokes `classifyInboxCapture`. This is source/deployment evidence, not owner-facing UI acceptance.
+- The remote voice transcription queue migration remains unapplied and its worker disabled. Local Whisper.cpp is the accepted Phase 2 path; no third-party inference provider, paid route or private-audio transmission is enabled.
+- ARIA Planner and mission execution are Phase 3, not Phase 2 exit dependencies.
+
+### Remaining closeout gates — still OPEN
+
+1. Independent human review of PR #101. At this checkpoint no review submission or inline review thread is recorded.
+2. Hosted authenticated synthetic E2E against the deployed DEV worker/process revision. The prior CI run validates local Edge Runtime; previous hosted scheduler evidence is not a substitute for this exact authenticated path.
+3. Owner-facing Preview/DEV acceptance of classifier proposal correction/rejection and confirmation of no automatic destination creation.
+4. Physical Android hardware airplane-mode/radio-off cold-start and reconnect/idempotent retry; browser DevTools offline emulation does not satisfy this.
+5. Recovery-key rotation acceptance. Restore passed; rotation remains unverified and the previous key remains valid.
+6. If any code or documentation commit is added, obtain new exact-HEAD CI before merge.
+
+**Decision:** Phase 2 is technically integrated in a clean-history candidate and its initial exact-SHA CI passed, but Phase 2 is **not closed**. PR #101 remains OPEN/DRAFT. No merge or production deployment has occurred.
