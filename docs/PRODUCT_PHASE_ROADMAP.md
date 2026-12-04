@@ -60,7 +60,7 @@ This is a preparation phase, not a new product module. It prevents new features 
 
 **Implementation status — 4 December 2026: IMPLEMENTED IN DEV / INTEGRATION CI PASS / RELEASE NOT CLOSED.**
 - Clean-history integration candidate: [PR #101](https://github.com/SimpleLife9/simplelife/pull/101), branch `phase2-clean-integration-20261204`, based directly on `main` at `891db9b11deba03a4142d1731f0d6789f1c013b9`. Its initial integration commit `987552875504fcc3987b3fca108598d785984083` contains 131 changed paths as one commit; compare was 1 ahead / 0 behind. The historical source PR #97 remains open for traceability and is not the release candidate.
-- Exact-HEAD CI [run #47391395136](https://github.com/SimpleLife9/simplelife/actions/runs/47391395136) completed SUCCESS on `987552875504fcc3987b3fca108598d785984083`. All job steps passed, including unit, browser/mobile, ephemeral Postgres/RLS/migration, Deno dependency, local Edge Runtime, production build, PWA cold-start offline and Cloudflare Preview cold-launch checks. This is code/CI evidence, not owner acceptance or production certification.
+- Exact-HEAD CI [run #47393473167](https://github.com/SimpleLife9/simplelife/actions/runs/47393473167) completed SUCCESS on current HEAD `01c6a9ce5fd13b095fdc9ddbf81539f56fdc8dbb`. All job steps passed, including unit, browser/mobile, ephemeral Postgres/RLS/migration, Deno dependency, local Edge Runtime, production build, PWA cold-start offline and Cloudflare Preview cold-launch after a full browser restart. The earlier integration commit also passed run #47391395136. This is code/CI evidence, not owner acceptance or production certification.
 - The first-party bundled classifier `inbox-tfidf-hybrid-v1` uses TF-IDF + multinomial logistic regression, trained only on synthetic Spanish/English examples. It is advisory-only, its score is not a calibrated probability, ambiguity requests clarification, and no destination is created automatically. The deployed DEV worker v2 bundle includes the classifier module and model artifact. Owner-facing correction/rejection acceptance for this exact Preview/DEV build is still open.
 - DEV `inbox-processing-worker` v2 and `inbox-processing-process` v2 are ACTIVE with their intended secret-only / JWT authentication modes. The local-transcription migration is applied. The remote STT queue migration remains unapplied and its worker disabled; no external provider or paid inference is used.
 - Existing owner records confirm local Whisper.cpp transcription and saving, desktop/Android offline capture/sync, and browser-level Android offline cold reload. No private audio is routed to external inference. Phase 3 ARIA Planner/mission execution is out of Phase 2 scope.
@@ -71,9 +71,9 @@ This is a preparation phase, not a new product module. It prevents new features 
 3. Owner-facing classifier correction/rejection acceptance in Preview/DEV, including confirmation that proposals never create destinations automatically.
 4. Physical Android hardware airplane-mode/radio-off cold-start and reconnect/idempotent retry. Browser DevTools offline emulation is not equivalent.
 5. Recovery-key rotation acceptance. Recovery-key restore is recorded PASS; rotation remains unverified and the previous key remains valid.
-6. Exact-HEAD CI must be rerun if any source changes are made after the passing integration commit.
+6. Rerun exact-HEAD CI if any source changes are made after `01c6a9ce5fd13b095fdc9ddbf81539f56fdc8dbb`.
 
-**Release boundary:** PR #101 remains OPEN/DRAFT pending independent review and owner/device acceptance. No production migration or deployment. No remote transcription provider, billing, ARIA unpause, or private-audio transmission.
+**Release boundary:** PR #101 remains OPEN / Ready for review pending independent review and owner/device acceptance. No production migration or deployment. No remote transcription provider, billing, ARIA unpause, or private-audio transmission.
 ### Phase 3 — ARIA intelligent planner (Vision Phase C)
 
 **Objective:** turn tasks, events, availability and user preferences into an explainable daily plan.
