@@ -1,5 +1,9 @@
 -- Physical Inbox purge runs only after the 30-day restore window and never deletes active jobs.
 BEGIN;
+-- Test-only inspection grant: service_role calls the SECURITY DEFINER purge RPC,
+-- then checks that dependent rows were removed. The final ROLLBACK restores the
+-- hosted least-privilege ACL; production service_role does not receive this grant.
+GRANT SELECT ON public.capture_link TO service_role;
 INSERT INTO auth.users (
  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
  raw_app_meta_data, raw_user_meta_data
