@@ -1196,7 +1196,7 @@ async function mockSupabaseSession(page, initialData = {}) {
       if (asset) {
         asset.status = 'uploaded';
         asset.uploaded_at = '2026-11-25T00:00:00.000Z';
-        asset.retention_until = asset.retention_until || '2026-12-02T23:00:00.000Z';
+        asset.retention_until = asset.retention_until || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
       }
       await json(200, { verified: true, assetId: payload.assetId });
       return;
