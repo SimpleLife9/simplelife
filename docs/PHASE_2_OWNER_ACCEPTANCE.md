@@ -594,3 +594,30 @@ This checkpoint is authoritative for the clean integration candidate and superse
 6. If any code or documentation commit is added, obtain new exact-HEAD CI before merge.
 
 **Decision:** Phase 2 is technically integrated in a clean-history candidate and its initial exact-SHA CI passed, but Phase 2 is **not closed**. PR #101 remains OPEN/DRAFT. No merge or production deployment has occurred.
+
+
+## 37. Updated closeout state — 4 December 2026, 13:11 AST
+
+This section supersedes the older PR #97 / Draft status and the prior six-gate checkpoint in Section 36 where they conflict.
+
+### Verified since the previous checkpoint
+
+- PR #101 is the clean-history release candidate, based on `main` at `891db9b11deba03a4142d1731f0d6789f1c013b9`. Current branch: `phase2-clean-integration-20261204`; current observed HEAD before this documentation update: `32f1923f02aa5d8a0e7a2650324bb150b45f1238`; 4 commits ahead / 0 behind main; 131 changed paths.
+- Exact-HEAD CI [#47393473167](https://github.com/SimpleLife9/simplelife/actions/runs/47393473167) completed **SUCCESS** on `01c6a9ce5fd13b095fdc9ddbf81539f56fdc8dbb`. It passed unit tests, browser/mobile tests, SQL migrations/RLS, local Supabase Edge Runtime, production build, PWA cold-start and Cloudflare Preview full-browser-restart cold launch.
+- The subsequent roadmap-only correction at `32f1923f02aa5d8a0e7a2650324bb150b45f1238` has its own exact-HEAD CI [#47394527909](https://github.com/SimpleLife9/simplelife/actions/runs/47394527909), which was still running at this checkpoint. The documentation commits made after that SHA also require their own final exact-HEAD CI.
+- PR #101 is **OPEN / Ready for review**, not Draft and not merged. No independent review submission or inline review thread is recorded.
+- The mobile Playwright test in `tests/e2e/app-data.spec.js` exercises the complete synthetic vault recovery-key rotation flow, verifies that the old key is rejected, the new key restores the same encrypted queue, and the updated passphrase unlocks it. Unit coverage also tests wrong-passphrase rejection and queued ciphertext preservation. This is automated browser/mock evidence, not the still-open physical Android owner acceptance.
+- The classifier's organizer UI E2E tests use mocked proposals to verify explicit owner category selection, clarification on ambiguity, and no automatic destination creation. They do not prove live hosted DEV classifier response or actual owner correction/rejection against the deployed model.
+- DEV worker/process source parity has been checked against the clean integration branch. The deployed classifier module and model artifact match byte-for-byte; handler sources match after only the expected Supabase relative-import packaging rewrite. This is deployment/source evidence, not an authenticated hosted request/response E2E.
+
+### Remaining closeout gates
+
+1. Independent human review of PR #101 by someone other than its author.
+2. Hosted authenticated synthetic request/response E2E against the deployed DEV `inbox-processing-process` and worker v2. Local Edge Runtime CI and source parity do not replace this.
+3. Owner-facing Preview/DEV acceptance of the live classifier's suggestion, correction/rejection and no-automatic-destination behavior.
+4. Physical Android hardware radio-off/airplane-mode cold start followed by reconnect and duplicate-free/idempotent synchronization. DevTools offline emulation is not equivalent.
+5. Physical Android recovery-key rotation acceptance on the actual vault, with the replacement key stored privately outside the phone. Automated browser/unit rotation tests pass, but the earlier physical rotation attempt did not pass; the old physical key remains valid.
+
+### Release boundary
+
+No production deployment, production migration, remote transcription provider, paid inference, ARIA mission execution, secret change, or private-audio transmission. The remote voice transcription queue migration remains unapplied and its worker disabled. Do not merge or declare Phase 2 closed until every remaining gate is evidenced and exact-HEAD CI is green after the final documentation commit.
