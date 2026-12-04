@@ -10,6 +10,7 @@ Esta es la primera interfaz de desarrollo sobre el proyecto Supabase `Simplelife
 - Creación del perfil personal y preferencias (`America/Havana`) después de autenticar.
 - Identificadores UUIDv7 generados en el cliente.
 - Pantalla Hoy con tareas abiertas y tareas con fecha de hoy.
+- Agenda con eventos de día completo y con hora, gestión de estados y archivo/restauración; bloques de tiempo protegido puntuales o semanales y resolución de conflictos.
 - Panel Hoy con progreso verificable de metas/proyectos, ritmo de los últimos siete días, bloqueos e hitos cercanos.
 - Inbox que conserva la captura original y sus fragmentos, con búsqueda, revisión, archivo y restauración manual.
 - Áreas de vida, metas y submetas.
@@ -56,7 +57,8 @@ URL: `https://iybnjrnysiikbtokyshg.supabase.co`
 ## Límites honestos de esta versión
 
 - El Inbox todavía no clasifica con IA: captura, conserva el original y crea un fragmento inicial.
-- No están implementados eventos, recurrencias, hábitos, espacios compartidos, permisos de equipo, integraciones con ARIA ni automatizaciones.
+- La Agenda permite crear, editar, cancelar, finalizar, archivar y restaurar eventos con resolución horaria por zona IANA. También permite proteger bloques puntuales o semanales y revisar conflictos antes de guardar; las series de eventos recurrentes aún no están implementadas.
+- No están implementados hábitos, espacios compartidos, permisos de equipo, integraciones con ARIA ni automatizaciones.
 - No hay almacenamiento offline de datos personales. El service worker guarda solo el shell público de la aplicación.
 - Esta es una versión local de desarrollo; no está desplegada públicamente ni es producción.
 - Un E2E con una cuenta Supabase real y validación en dispositivo físico siguen pendientes. Las pruebas RLS transaccionales están documentadas en `docs/rls-smoke-results.md`.
