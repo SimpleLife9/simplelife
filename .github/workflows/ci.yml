@@ -101,6 +101,9 @@ jobs:
           PY
           supabase migration up
 
+      - name: Test core domain ownership and editable grants in ephemeral local Postgres
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/core-domain-rls.test.sql
+
       - name: Test Inbox capture ownership and source preservation in ephemeral local Postgres
         run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/inbox-capture-rls.test.sql
 
