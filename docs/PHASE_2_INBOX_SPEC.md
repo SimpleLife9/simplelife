@@ -205,14 +205,26 @@ The finalization RPC is service-role-only. The legacy authenticated RPC that acc
 - Inbox orders by `created_at` (when a capture entered Inbox) instead of the original recording timestamp; voice rows preserve and display both timestamps.
 - Owner confirmed that two new locally transcribed captures now appear in Inbox. Read-only DEV audit: 2 of 5 private audio assets are `transcribed`; each is linked to one `voice` capture and one source part, with `sync_status=synced` and `attention_status=needs_review`. The other three assets remain `uploaded`. No audio object bytes were read, listened to or changed.
 
-### ARIA relationship and remaining model-classification gate
+### Classifier architecture and ARIA boundary — reconciled 4 December 2026
 
-- Phase 2 is the universal Inbox; the ARIA Planner that schedules/replans a person's day is Phase 3. This follows the product contract and is not a Phase 2 exit criterion.
-- Model-backed Inbox classification remains a distinct Phase 2 gate. The deployed processor is still `inbox-rules-v1`, a deterministic heuristic and **not** an AI model.
-- Current ARIA DEV/LIVE registry has 26 capability rows and every row is `text_generation` (16 verified, 10 unknown); there is no `speech_to_text` capability. Voice transcription does not depend on that missing route because Whisper.cpp runs locally.
-- ARIA's deployed runtime/agent code keeps `MISSION_EXECUTION_PAUSED=true`; autonomy cron jobs 48/49/50 are disabled and the read-only DB audit found zero running missions. Gemini usage counters exist, but numeric quota ceilings/reset windows are unknown; the OpenRouter quota snapshot is dated 7 November and is stale for a current remaining-capacity claim.
-- ARIA safety PRs #1474, #1475, #1476, #1478 and #1479 are still OPEN/DRAFT/not merged. The LIVE ARIA project does not yet contain the mission-budget policy/reservation tables from #1478. Their CI successes do not mean the budget guard is deployed.
-- Therefore no model-backed classification request is enabled. Do not unfreeze ARIA, call a remote model, route private Inbox text externally, or activate a fallback until the circuit-breaker, quota-observability, unknown-capacity deny and mission-budget guard are merged/deployed in a reviewed order with an approved free-only budget policy.
+- Phase 2 includes advisory Inbox classification across eight categories. The selected implementation is `inbox-tfidf-hybrid-v1`, a first-party TF-IDF + multinomial logistic-regression model bundled with the existing Supabase Edge Function.
+- The model was trained and evaluated only with synthetic Spanish/English examples. Reported synthetic holdout metrics are not real-user performance claims, and the softmax score is not a calibrated probability.
+- The processor adds explicit category cues; ambiguous or low-confidence cases request clarification. Every proposal remains advisory, requires owner review, and cannot create a destination automatically.
+- Personal Inbox text is not sent to Google, OpenRouter, Workers AI, ARIA, Hugging Face Inference, or another third-party inference API. No provider credential, quota, billing, ARIA mission, or mission-unpause is required for this first-party route.
+- The earlier proposal to route Inbox classification through ARIA mission execution is superseded by this privacy-preserving architecture. ARIA Planner/day scheduling remains Phase 3.
+- DEV rollout on 4 December: `inbox-processing-worker` v2 and `inbox-processing-process` v2 are ACTIVE with their existing secret-only/JWT authentication modes. CI #1016 passed on exact PR HEAD `bce1df08d9335a84fd0455c0f49806c3597df646`. The subsequent roadmap-only commit must receive its own exact-HEAD CI; #1016 does not certify later commits.
+- No hosted authenticated synthetic request/response E2E has yet been performed against the deployed DEV functions. Local Edge Runtime CI and deployment read-back are separate evidence.
+- Remote voice transcription remains disabled and its queue migration unapplied. Local Whisper.cpp remains the accepted privacy-preserving transcription route.
+
+### Remaining acceptance and release gates
+
+- Reconcile PR #97 with current `main`; current compare is divergent (496 commits ahead, 2 behind). Do not merge the long-lived branch as one unreviewed history.
+- Obtain exact-HEAD CI after branch reconciliation and independent human review.
+- Complete a hosted authenticated synthetic test against the deployed DEV worker/process path using a dedicated QA identity.
+- Complete the remaining physical Android hardware radio-off/airplane-mode cold start and reconnect/idempotent retry. Browser DevTools offline emulation is not equivalent.
+- Retry recovery-key rotation locally. Recovery-key restore is recorded PASS; rotation is not, and the previous key remains valid.
+- Verify the classifier's owner-facing correction/rejection workflow in the deployed build, including the invariant that no destination is created automatically.
+
 
 ### Release boundary and exact open gates
 
