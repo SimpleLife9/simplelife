@@ -531,3 +531,36 @@ The owner delegated the route choice. Use a first-party statistical classifier i
 4. Independent human code review and merge/release decision for PR #97. Repository history currently shows only the owner as a code contributor; the PR has no independent review. The author must not self-approve.
 
 **Closeout remains OPEN.** A passing Node suite/build is not an Edge Runtime deployment, and a physical transcript save does not certify the remaining Android offline/recovery flows. Production remains untouched.
+
+
+## 35. First-party statistical classifier DEV rollout — 4 December 2026
+
+### Architecture decision applied
+
+- The owner-approved decision in Section 17 remains authoritative: use the first-party TF-IDF + multinomial logistic-regression classifier trained only on synthetic Spanish/English examples. It is a statistical model, not a generative LLM.
+- Personal Inbox text is not sent to Google, OpenRouter, Workers AI, ARIA, Hugging Face Inference or another third-party inference API. No provider credential, provider quota, external model call, mission creation or ARIA unpause is part of this implementation.
+- The earlier proposal to route this classifier through ARIA mission execution is superseded by this privacy-preserving first-party architecture. The ARIA Planner remains Phase 3.
+
+### Exact-SHA validation and DEV deployment
+
+- Source branch: `feat/phase2-inbox-completion-v1`.
+- Source commit: `17fa6e23bde15ba8cbbb6553f627043323f2c01c`.
+- Exact-SHA GitHub Actions CI #1037: SUCCESS. The run passed unit tests, browser/mobile smoke, ephemeral Postgres migrations and RLS, all Inbox SQL suites including the voice queue contract, Inbox processing queue/worker/dispatcher/server finalizer in the actual local Edge Runtime, Agenda Edge Runtime checks, production build, PWA offline cold-start and Cloudflare Preview cold-launch.
+- Deployed to `Simplelife_dev` only:
+  - `inbox-processing-worker` v2 — ACTIVE; `verify_jwt=false` retained because the handler enforces its secret-only authentication mode.
+  - `inbox-processing-process` v2 — ACTIVE; `verify_jwt=true` retained for the owner-authenticated browser bridge.
+- Both deployed packages were assembled from the exact branch source. Packaging changed only relative import paths needed by the Edge Function bundle; classifier logic and model artifact were not modified.
+- DEV project status at verification: `ACTIVE_HEALTHY`. The one-minute dispatcher cron remained active. The processing-run ledger contained five terminal `succeeded` rows and no queued, running or retryable runs at the read-only check.
+- No migration was applied during this rollout. No persistent grants, RLS policies, Vault values, secrets, production resources or personal capture contents were changed or read.
+
+### Intentionally not enabled
+
+- `20261125235659_inbox_voice_transcription_queue_v1` remains unapplied. The remote voice transcription worker remains disabled because the accepted path is on-device Whisper.cpp; the queued remote-provider path is not required for Phase 2 and would reopen the external-provider privacy gate.
+- No authenticated synthetic capture was submitted to the newly deployed DEV endpoint in this rollout. CI #1037 verifies the code in the actual local Edge Runtime; the hosted DEV evidence here is deployment/version read-back, not a hosted request/response E2E.
+
+### Remaining Phase 2 exit gates
+
+- Physical Android hardware airplane-mode cold-start, reconnect and idempotent retry; recovery-key restore/rotation remains unverified. Browser-level DevTools offline emulation is not a substitute for hardware radio-off acceptance.
+- An independent human code review of PR #97. The author must not self-approve; no independent review submission or inline review thread was present at this checkpoint.
+- PR #97 remains OPEN / DRAFT / NOT MERGED and the branch is two commits behind `main`. Do not merge or release until the branch is reconciled, exact-HEAD CI is green, and the independent review/release gate is satisfied.
+- Production remains untouched. This checkpoint records progress; it does not close Phase 2.
