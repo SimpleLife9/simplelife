@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   createCaptureRecordDraft,
   getSuggestedDestinationType,
+  inferCaptureEventTime,
+  buildInboxEventTemporal,
   INBOX_CATEGORIES,
   isInboxDestinationReady,
   validateCapturePartProposals,
@@ -177,4 +179,33 @@ test('future-phase request and habit destinations cannot be confirmed as another
   assert.equal(isInboxDestinationReady('request'), false);
   assert.equal(isInboxDestinationReady('habit'), false);
   assert.equal(isInboxDestinationReady('unknown'), false);
+});
+
+test('Spanish capture time is inferred without changing an explicit all-day choice', () => {
+  assert.equal(inferCaptureEventTime('mañana a las 10'), '10:00');
+  assert.equal(inferCaptureEventTime('Reunión a las 10:30'), '10:30');
+  assert.equal(inferCaptureEventTime('mañana'), '');
+  assert.equal(inferCaptureEventTime('a las 25'), '');
+});
+
+test('Inbox Event preserves a clock time as zoned civil time with a one-hour duration', () => {
+  assert.deepEqual(buildInboxEventTemporal({ date: '2026-12-05', time: '10:00' }), {
+    temporalKind: 'zoned_civil',
+    timeZone: 'America/Havana',
+    startLocalDateTime: '2026-12-05T10:00',
+    endLocalDateTime: '2026-12-05T11:00',
+  });
+});
+
+test('timed Inbox Event duration crosses midnight safely and blank time remains all-day', () => {
+  assert.deepEqual(buildInboxEventTemporal({ date: '2026-12-05', time: '23:30' }), {
+    temporalKind: 'zoned_civil',
+    timeZone: 'America/Havana',
+    startLocalDateTime: '2026-12-05T23:30',
+    endLocalDateTime: '2026-12-06T00:30',
+  });
+  assert.deepEqual(buildInboxEventTemporal({ date: '2026-12-05' }), {
+    temporalKind: 'all_day', startDate: '2026-12-05', endDateExclusive: '2026-12-06',
+  });
+  assert.throws(() => buildInboxEventTemporal({ date: '2026-02-30', time: '10:00' }), /invalid/);
 });
