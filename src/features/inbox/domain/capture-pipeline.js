@@ -186,9 +186,12 @@ export function inferCaptureEventTime(value) {
 /** Infer only explicit relative Spanish dates, using the app's Cuba calendar day. */
 export function inferCaptureEventDate(value, { now = new Date(), timeZone = 'America/Havana' } = {}) {
   const text = normalizeSpanishText(value);
-  const offset = /\bpasado\s+manana\b/u.test(text) ? 2
-    : /\bmanana\b/u.test(text) ? 1
-      : /\bhoy\b/u.test(text) ? 0 : null;
+  // "de la mañana" and "por la mañana" are time-of-day phrases, not relative dates.
+  // Strip those phrases before interpreting standalone "mañana" as tomorrow.
+  const relativeDateText = text.replace(/\b(?:de|por)\s+la\s+manana\b/gu, '');
+  const offset = /\bpasado\s+manana\b/u.test(relativeDateText) ? 2
+    : /\bmanana\b/u.test(relativeDateText) ? 1
+      : /\bhoy\b/u.test(relativeDateText) ? 0 : null;
   if (offset === null || !(now instanceof Date) || !Number.isFinite(now.getTime())) return '';
 
   let dateParts;

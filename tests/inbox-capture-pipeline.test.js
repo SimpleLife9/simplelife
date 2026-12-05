@@ -202,6 +202,12 @@ test('Spanish capture date and time are inferred from natural language without g
   assert.equal(inferCaptureEventDate('Reunión con Ana', {
     now: new Date('2026-12-05T16:00:00.000Z'), timeZone: 'America/Havana',
   }), '');
+  assert.equal(inferCaptureEventDate('Reunión a las diez de la mañana', {
+    now: new Date('2026-12-05T16:00:00.000Z'), timeZone: 'America/Havana',
+  }), '');
+  assert.equal(inferCaptureEventDate('mañana a las diez de la mañana', {
+    now: new Date('2026-12-05T16:00:00.000Z'), timeZone: 'America/Havana',
+  }), '2026-12-06');
 });
 
 test('Inbox Event preserves a clock time as zoned civil time with a one-hour duration', () => {
