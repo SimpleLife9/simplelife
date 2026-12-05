@@ -807,8 +807,7 @@ export function InboxPage({ profile, refreshKey, runAction, busy, setActivePage,
           body: { event: {
             title: eventTitle.trim(), temporalKind: 'all_day',
             startDate: eventDate, endDateExclusive,
-          } },
-          headers: { 'Idempotency-Key': ids.targetId },
+          }, idempotencyKey: ids.targetId },
         });
         if (eventError) throw eventError;
         if (!eventData?.eventId) throw new Error('Agenda no devolvió el identificador del evento.');
