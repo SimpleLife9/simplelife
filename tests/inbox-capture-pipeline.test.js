@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createCaptureRecordDraft,
   getSuggestedDestinationType,
+  inferCaptureEventDate,
   inferCaptureEventTime,
   buildInboxEventTemporal,
   INBOX_CATEGORIES,
@@ -181,11 +182,26 @@ test('future-phase request and habit destinations cannot be confirmed as another
   assert.equal(isInboxDestinationReady('unknown'), false);
 });
 
-test('Spanish capture time is inferred without changing an explicit all-day choice', () => {
+test('Spanish capture date and time are inferred from natural language without guessing AM/PM', () => {
   assert.equal(inferCaptureEventTime('mañana a las 10'), '10:00');
+  assert.equal(inferCaptureEventTime('mañana a las diez'), '10:00');
+  assert.equal(inferCaptureEventTime('Reunión a las diez y media'), '10:30');
+  assert.equal(inferCaptureEventTime('Reunión para las nueve menos cuarto'), '08:45');
   assert.equal(inferCaptureEventTime('Reunión a las 10:30'), '10:30');
   assert.equal(inferCaptureEventTime('mañana'), '');
   assert.equal(inferCaptureEventTime('a las 25'), '');
+  assert.equal(inferCaptureEventDate('mañana a las diez', {
+    now: new Date('2026-12-05T16:00:00.000Z'), timeZone: 'America/Havana',
+  }), '2026-12-06');
+  assert.equal(inferCaptureEventDate('manana a las diez', {
+    now: new Date('2026-12-31T16:00:00.000Z'), timeZone: 'America/Havana',
+  }), '2027-01-01');
+  assert.equal(inferCaptureEventDate('pasado mañana', {
+    now: new Date('2026-12-05T16:00:00.000Z'), timeZone: 'America/Havana',
+  }), '2026-12-07');
+  assert.equal(inferCaptureEventDate('Reunión con Ana', {
+    now: new Date('2026-12-05T16:00:00.000Z'), timeZone: 'America/Havana',
+  }), '');
 });
 
 test('Inbox Event preserves a clock time as zoned civil time with a one-hour duration', () => {
