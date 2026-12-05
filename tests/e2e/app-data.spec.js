@@ -2035,7 +2035,7 @@ test('Inbox can turn a reviewed capture into an Agenda Event with an owner-scope
   const source = 'Llamar al proveedor mañana a las diez';
   captures[0].content_original = source;
   captureParts[0].original_fragment = source;
-  await page.clock.install({ time: new Date('2026-12-05T16:00:00.000Z') });
+  await page.clock.setFixedTime(new Date('2026-12-05T16:00:00.000Z'));
   await page.goto('/');
   await page.getByLabel('Correo electrónico').fill(authUser.email);
   await page.getByLabel('Contraseña').fill('not-a-real-password');
