@@ -223,7 +223,7 @@ jobs:
               if (comment.user?.login !== 'cloudflare-workers-and-pages[bot]') continue;
               const marker = 'cloudflare-bot-data]: #';
               const markerIndex = comment.body?.indexOf(marker) ?? -1;
-              const encoded = markerIndex >= 0 ? comment.body.slice(markerIndex + marker.length).split(/\\s/)[0] : null;
+              const encoded = markerIndex >= 0 ? comment.body.slice(markerIndex + marker.length).split(/\s+/)[0] : null;
               if (!encoded) continue;
               let payload;
               try { payload = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')); } catch { continue; }
