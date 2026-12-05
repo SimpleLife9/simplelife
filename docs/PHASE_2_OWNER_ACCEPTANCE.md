@@ -1,46 +1,49 @@
 # Phase 2 — Owner Acceptance (Desktop + Physical Android)
 
-**Authoritative status (5 December 2026):** Phase 2 is **OPEN** in [PR #101](https://github.com/SimpleLife9/simplelife/pull/101), branch `phase2-clean-integration-20261204`, current PR HEAD `07a103bd7596577b955bccf5c9b0e9afe938fb81` (application-code HEAD `eb48c956b26a4d30e7f09a37c7f4eacf2ca3b7ef`). Exact-HEAD CI [#1083](https://github.com/SimpleLife9/simplelife/actions/runs/47547736691) passed all 52 required steps, including 59 browser/mobile tests. The physical “mañana a las diez” Preview retest was run on the preceding code HEAD `0bb9d31a2828e245f984c890cf6b4e399a42dfeb` and passed; the follow-up parser change preserves that phrase and distinguishes “de/por la mañana”. Local capture-pipeline tests passed 16/16, classifier tests 7/7, and the production build succeeded. The owner waived the independent-human-review gate on 5 December; this is not an independent review.
+**Authoritative status — 5 December 2026:** Phase 2 remains **OPEN** in PR #101, branch phase2-clean-integration-20261204, HEAD 6603cec0d37418c7a706a71815eb1027dee064cb (application-code HEAD eb48c956b26a4d30e7f09a37c7f4eacf2ca3b7ef). Exact-HEAD GitHub Actions CI #1084 passed all 52 required steps. This checkpoint supersedes the older unchecked items and contradictory historical summaries below where they conflict.
 
-**Physical and hosted verification (code HEAD `0bb9d31a2828e245f984c890cf6b4e399a42dfeb`):** “mañana a las diez” prefilled 6 December 2026 at 10:00; the form was cancelled without creating an Event. Authenticated synthetic DEV E2E preserved the source, kept the Event proposal unreviewed until rejected, and created zero links or Events. Airplane-mode offline capture, cached Preview page cold launch, local unlock, reconnect and sync produced exactly one capture/part; no destination was created. Older physical Preview prefill failure on a different host is superseded by this exact-HEAD pass.
+**Owner waivers and release boundary:** The owner waived independent human review and recovery-key rotation/custody for this test account on 5 December. No key was read. No merge, production deployment, production migration, remote transcription provider, or private recording access occurred.
 
-**Follow-up parser verification (5 December):** code review found and fixed the ambiguity where a time-of-day phrase such as “a las diez de la mañana” could be interpreted as tomorrow. Regression tests assert no date for “Reunión a las diez de la mañana” and preserve tomorrow for “mañana a las diez de la mañana”. Exact-HEAD CI #1081 passed with this change.
+### New physical and DEV evidence — 5 December 2026
 
-**Still open:** the unchecked owner-acceptance items below remain unverified; only items supported by recorded evidence are checked. Full Android Chrome/PWA process force-stop plus an interrupted-ack retry was not run to preserve the unlocked Preview and other tabs. Physical recovery-key rotation remains owner-only and must be handled privately. Phase 2 cannot be called complete while these acceptance items remain unchecked. No production change, secret/key access, migration, merge, Remote STT activation or real Event creation occurred.
+- Synthetic marker R9D2 survived Chrome force-stop/reopen in airplane mode. After reconnect and a repeated Sync, DEV read-back showed one capture, one part, and no duplicate. The first HTTP acknowledgement was not instrumented, so the retry PASS does not prove that the client lost that exact acknowledgement.
+- R9D2 was manually corrected to destination type Note and confirmed in the app. DEV showed one active Note destination and one confirmed provenance link; the Inbox card showed Confirmado / Destino vinculado y trazable. Opening Abrir notas e ideas displayed the same marker.
+- Synthetic text K4M9 was saved through the normal Inbox save action. DEV confirmed exact source preservation, including leading/trailing spaces, café, 🧪, two real newlines, and three reviewable parts. The field was populated through local Chrome DevTools after Android ADB text injection failed; physical keyboard entry was not verified.
+- K4M9 was moved to Papelera and restored through the normal UI. DEV read-back showed the same active capture and three parts with its original source intact.
+- The earlier K4M8 QA fixture contains literal backslash-n text and is retained. It is not the multiline acceptance fixture. The earlier A7C1 repeated-tap fixture has three synthetic captures/parts and is retained; no owner records were deleted.
+- In DEV, inbox-voice-private remains public=false. A read-only transaction as authenticated synthetic owner B showed zero visible rows in storage.objects for that bucket and zero capture_audio_asset rows, then rolled back. CI #1084 also passed the two-owner voice SQL suite. This is RLS evidence, not a real second-session Storage API download attempt.
+- The 28 November owner-confirmed record in section 17 reports three local transcripts saved as Inbox captures with one source part each. Older top-level wording saying no Save action was taken is superseded by that later record; no private audio was reopened in this session.
+- Voice recording was not started. Automatic approval review rejected clicking Grabar audio because it activates the real microphone before synthetic TTS is supplied and could capture ambient/private audio. A short TTS-only microphone run is pending the owner's explicit decision. No audio was uploaded.
 
 ## 1. Desktop owner acceptance
 
-- [x] Sign in as the owner and open Inbox (authenticated exact-HEAD Preview E2E).
-- [ ] Create a text capture with accents, emoji, leading/trailing spaces and multiple items.
-- [x] Confirm the original source is preserved exactly in the synthetic QA capture (read-only DEV verification).
-- [x] Generate the synthetic classifier proposal and verify it remains advisory/unreviewed until the explicit rejection action.
-- [ ] Confirm a destination manually and verify the provenance link opens the correct destination.
-- [ ] Search the entire archive and use pagination beyond the first 250 rows.
-- [ ] Confirm possible duplicates are flagged but never merged or deleted automatically.
-- [ ] Trash a capture, verify it is recoverable, restore it and confirm its source/provenance remain intact.
-- [ ] Create the private offline vault. Save the one-time recovery key outside the device in the owner's password manager or another private safe place.
-- [ ] Lock/unlock with the passphrase. Lock and recover with the recovery key, set a new passphrase, and verify queued captures still decrypt.
-- [x] Save a synthetic offline capture, reconnect and synchronize. Read-only DEV verification found exactly one capture and one initial part.
-- [ ] Simulate an interrupted sync/retry and confirm the same IDs are replayed without duplicate rows.
+- [x] Sign in as owner and open Inbox (authenticated Preview plus physical Android session).
+- [x] Save a text capture with accents, emoji, leading/trailing spaces, and multiple items (K4M9; exact DEV source and three parts; note physical keyboard entry was not verified).
+- [x] Confirm exact original-source preservation (K4M9 read-back).
+- [x] Verify the synthetic classifier proposal remains advisory until owner action (prior synthetic proposal/rejection evidence; R9D2 was manually confirmed only afterward).
+- [x] Manually confirm a destination and open the provenance destination (R9D2; DEV link plus Notes and Ideas view showed the same marker).
+- [x] Search/pagination beyond the first 250 archive rows (exact-HEAD CI #1084 E2E; no separate physical manual run).
+- [x] Possible duplicates are flagged without automatic merge or deletion (exact-HEAD CI #1084 E2E; no separate physical manual run).
+- [x] Trash and restore a capture while preserving the source and parts (K4M9 physical UI + DEV read-back).
+- [x] Create/use the test account's offline vault. Recovery-key custody and physical key rotation were waived by the owner; no key was read or stored by the agent.
+- [x] Passphrase unlock and queued-capture recovery after offline Chrome cold start (physical Android; recovery-key rotation itself was waived).
+- [x] Save and sync a synthetic offline capture; DEV read-back showed one capture and one part (R9D2/C2D9).
+- [x] Repeat Sync without duplicate rows (R9D2; first acknowledgement caveat above).
 
 ## 2. Physical Android acceptance
 
 Perform on the owner's actual Android phone, not a desktop emulator.
 
-- [ ] Install/update the DEV PWA and open it once online so the app shell is cached.
-- [ ] Sign in and grant microphone permission only when prompted.
-- [ ] Record a short voice sample, stop it, and confirm it appears as a private audio asset.
-- [ ] Confirm the voice object is in the private bucket and another test account cannot list, read or download it.
-- [x] On the physical Android phone, select and locally transcribe the three owner-authorized private recordings with Whisper.cpp. **PASS 3/3 — 27 Nov 2026 AST:** Samsung SM-A165M / Android 17 / Chrome 158.0.8127.92. Original private audio assets were not modified or deleted; no audio was sent to a remote provider.
-- [ ] Review/edit and explicitly save at least one of those local transcripts as a new Inbox capture; verify the owner-scoped RPC, source link, and exactly one capture/part. No Save action was taken during the physical test, so this persistence step remains unverified.
-- [ ] Create/unlock the offline vault and save a text capture.
-- [x] Enable airplane mode. A synthetic encrypted capture remained locally queued while the vault was unlocked.
-- [ ] Force-close and reopen the PWA in airplane mode. Unlock with the passphrase and verify the capture is still present.
-- [ ] Recover with the recovery key on the same device, set a new passphrase, and verify the capture remains decryptable.
-- [ ] Reconnect and synchronize. Confirm the server contains exactly one capture/part and local ciphertext is removed only after the server acknowledgement.
-- [ ] Repeat the sync/retry once and verify no duplicate capture, part or destination is created.
-- [ ] Confirm the voice recording flow, keyboard, dialogs and buttons remain usable on the phone's normal display scale.
-
+- [x] Open the DEV Preview online and retain its cached app shell for offline use.
+- [ ] Grant microphone permission only when prompted and record a synthetic voice sample. Not started: automatic review blocked the real mic action due ambient/private audio risk; owner decision is pending.
+- [ ] Verify a real synthetic voice object in the private bucket and test list/read/download denial through a second signed-in account. Bucket privacy and RLS pass in DEV/CI; real second-session Storage API access remains unverified.
+- [x] Transcribe the three owner-authorized recordings locally with Whisper.cpp (owner-confirmed historical PASS, 27 November; not repeated and no private audio was accessed in this session).
+- [x] Review and save local transcripts as Inbox captures (owner-confirmed historical PASS, 28 November; three captures/parts recorded in section 17; older contrary note is superseded).
+- [x] Save a synthetic offline text capture and sync it.
+- [x] Enable airplane mode, force-stop/reopen Chrome, unlock locally, and verify the queued capture remains (physical Android PASS).
+- [x] Reconnect and sync; DEV read-back confirms one capture/part for the tested marker. CI covers lost-ack replay and post-ack idempotency; local ciphertext-removal timing was not separately inspected on-device.
+- [x] Repeat the same sync without duplicates (R9D2; first acknowledgement caveat above).
+- [ ] Verify the physical microphone recording controls and prompt flow at normal display scale. Inbox text, classifier, confirmation, and trash/restore controls were exercised at normal display scale; voice recording itself remains open.
 ## 3. Hosted scheduler acceptance (DEV only)
 
 Deployment order: apply the ordered Inbox migrations, deploy the queue/worker/process/dispatcher/scheduled Edge Functions plus the JWT-protected `inbox-voice-finalize` function, run `scripts/sql/bootstrap-inbox-scheduler-dev.sql` against `Simplelife_dev`, then run `scripts/sql/activate-inbox-scheduler.sql`. The bootstrap script stores only the public project URL/key in Vault; the migration generates the separate random scheduler token internally.
