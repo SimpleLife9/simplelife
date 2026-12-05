@@ -221,12 +221,14 @@ jobs:
             const comments = await response.json();
             for (const comment of comments.reverse()) {
               if (comment.user?.login !== 'cloudflare-workers-and-pages[bot]') continue;
-              const encoded = comment.body?.match(/cloudflare-bot-data\\]: #([A-Za-z0-9+/=]+)/)?.[1];
+              const marker = 'cloudflare-bot-data]: #';
+              const markerIndex = comment.body?.indexOf(marker) ?? -1;
+              const encoded = markerIndex >= 0 ? comment.body.slice(markerIndex + marker.length).split(/\\s/)[0] : null;
               if (!encoded) continue;
               let payload;
               try { payload = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')); } catch { continue; }
               const deployment = payload.rows?.find((row) => row.commit_hash === process.env.GITHUB_SHA && row.status === 'Deployed');
-              const url = deployment?.deployment_urls?.find((value) => /^https:\\/\\/[a-f0-9]+-simplelife-inbox-p2-preview\\.robvg9\\.workers\\.dev$/.test(value));
+              const url = deployment?.deployment_urls?.find((value) => value.startsWith('https://') && value.endsWith('-simplelife-inbox-p2-preview.robvg9.workers.dev'));
               if (url) return url;
             }
             return null;
