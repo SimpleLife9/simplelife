@@ -208,7 +208,7 @@ jobs:
           const expectedAssets = JSON.stringify([...expected.assets].sort());
           const expectedServiceWorker = await readFile('dist/sw.js', 'utf8');
           const expectedServiceWorkerHash = createHash('sha256').update(expectedServiceWorker).digest('hex');
-          const deadline = Date.now() + 180_000;
+          const deadline = Date.now() + 600_000;
           let lastIssue = 'Preview deployment has not published the current build.';
 
           while (Date.now() < deadline) {
@@ -228,7 +228,7 @@ jobs:
                 && Array.isArray(actual.assets)
                 && JSON.stringify([...actual.assets].sort()) === expectedAssets;
               if (!manifestMatches) {
-                lastIssue = 'Preview asset manifest does not match this CI build.';
+                lastIssue = `Preview asset manifest mismatch: expected ${expectedAssets}; received ${JSON.stringify(actual.assets)}.`;
               } else {
                 // The Service Worker is excluded from precache-manifest.json.
                 // Compare it separately so an old SW cannot pass this gate just
