@@ -294,6 +294,7 @@ export async function handleRequest(
         });
         decisionInputs = reusable;
         conflictAssessment = await assessOwnerProtectedTimeConflicts({
+          supabase: ctx.supabase,
           supabaseAdmin: ctx.supabaseAdmin,
           ownerProfileId: profile.profileId,
           event: candidateRecord,
