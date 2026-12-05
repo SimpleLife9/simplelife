@@ -7,7 +7,6 @@
 **Still open:** the unchecked owner-acceptance items below remain unverified; only items supported by recorded evidence are checked. Full Android Chrome/PWA process force-stop plus an interrupted-ack retry was not run to preserve the unlocked Preview and other tabs. Physical recovery-key rotation remains owner-only and must be handled privately. Phase 2 cannot be called complete while these acceptance items remain unchecked. No production change, secret/key access, migration, merge, Remote STT activation or real Event creation occurred.
 
 ## 1. Desktop owner acceptance
-## 1. Desktop owner acceptance
 
 - [x] Sign in as the owner and open Inbox (authenticated exact-HEAD Preview E2E).
 - [ ] Create a text capture with accents, emoji, leading/trailing spaces and multiple items.
