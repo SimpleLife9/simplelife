@@ -428,7 +428,35 @@ test('isolated local STT lab reopens from the service-worker cache while offline
   const context = await browser.newContext({ serviceWorkers: 'allow' });
   try {
     const onlinePage = await context.newPage();
+    // The first Service Worker controller intentionally reloads the app shell.
+    // Wait for that reload to finish before navigating this same tab to the
+    // isolated lab; otherwise Playwright can observe the lab navigation being
+    // interrupted by the expected root-shell reload.
+    const firstControllerReload = new Promise((resolve, reject) => {
+      let timeout;
+      const onLoad = async () => {
+        try {
+          const navigationType = await onlinePage.evaluate(
+            () => performance.getEntriesByType('navigation')[0]?.type || '',
+          );
+          if (navigationType === 'reload') {
+            onlinePage.off('load', onLoad);
+            clearTimeout(timeout);
+            resolve();
+          }
+        } catch {
+          // The initial document may be navigating while the reload starts.
+        }
+      };
+      onlinePage.on('load', onLoad);
+      timeout = setTimeout(() => {
+        onlinePage.off('load', onLoad);
+        reject(new Error('The first Service Worker controller did not finish its one-time app-shell reload.'));
+      }, 20_000);
+    });
+
     await onlinePage.goto(appURL, { waitUntil: 'load' });
+    await firstControllerReload;
     await onlinePage.waitForFunction(
       () => Boolean(navigator.serviceWorker.controller),
       null,
