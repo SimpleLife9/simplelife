@@ -1,49 +1,49 @@
 # Phase 2 — Owner Acceptance (Desktop + Physical Android)
 
-**Authoritative status — 5 December 2026:** Phase 2 remains **OPEN** in PR #101, branch phase2-clean-integration-20261204, HEAD 6603cec0d37418c7a706a71815eb1027dee064cb (application-code HEAD eb48c956b26a4d30e7f09a37c7f4eacf2ca3b7ef). Exact-HEAD GitHub Actions CI #1084 passed all 52 required steps. This checkpoint supersedes the older unchecked items and contradictory historical summaries below where they conflict.
+**Authoritative status — 5 December 2026:** Phase 2 remains **OPEN** in PR #101, branch `phase2-clean-integration-20261204`. The last verified pre-update HEAD was `d77c8b8a5fbee2055b3ceb6c7852d4a83410ba3c`; exact-HEAD CI #1085 (run 47569399784) passed. This documentation-only update requires exact-HEAD CI on its resulting commit before merge. PR #101 remains open and unmerged.
 
-**Owner waivers and release boundary:** The owner waived independent human review and recovery-key rotation/custody for this test account on 5 December. No key was read. No merge, production deployment, production migration, remote transcription provider, or private recording access occurred.
+**Owner waivers and release boundary:** The owner waived independent human review and recovery-key rotation/custody for this test account on 5 December. No key was read. No merge, production deployment, production migration, remote transcription provider, or read/playback of pre-existing private audio occurred. One owner-authorized synthetic TTS recording was created and uploaded only to DEV for this acceptance test.
 
 ### New physical and DEV evidence — 5 December 2026
 
-- Synthetic marker R9D2 survived Chrome force-stop/reopen in airplane mode. After reconnect and a repeated Sync, DEV read-back showed one capture, one part, and no duplicate. The first HTTP acknowledgement was not instrumented, so the retry PASS does not prove that the client lost that exact acknowledgement.
-- R9D2 was manually corrected to destination type Note and confirmed in the app. DEV showed one active Note destination and one confirmed provenance link; the Inbox card showed Confirmado / Destino vinculado y trazable. Opening Abrir notas e ideas displayed the same marker.
-- Synthetic text K4M9 was saved through the normal Inbox save action. DEV confirmed exact source preservation, including leading/trailing spaces, café, 🧪, two real newlines, and three reviewable parts. The field was populated through local Chrome DevTools after Android ADB text injection failed; physical keyboard entry was not verified.
-- K4M9 was moved to Papelera and restored through the normal UI. DEV read-back showed the same active capture and three parts with its original source intact.
-- The earlier K4M8 QA fixture contains literal backslash-n text and is retained. It is not the multiline acceptance fixture. The earlier A7C1 repeated-tap fixture has three synthetic captures/parts and is retained; no owner records were deleted.
-- In DEV, inbox-voice-private remains public=false. A read-only transaction as authenticated synthetic owner B showed zero visible rows in storage.objects for that bucket and zero capture_audio_asset rows, then rolled back. CI #1084 also passed the two-owner voice SQL suite. This is RLS evidence, not a real second-session Storage API download attempt.
-- The 28 November owner-confirmed record in section 17 reports three local transcripts saved as Inbox captures with one source part each. Older top-level wording saying no Save action was taken is superseded by that later record; no private audio was reopened in this session.
-- Voice recording was not started. Automatic approval review rejected clicking Grabar audio because it activates the real microphone before synthetic TTS is supplied and could capture ambient/private audio. A short TTS-only microphone run is pending the owner's explicit decision. No audio was uploaded.
+- Synthetic marker R9D2 survived Chrome force-stop/reopen in airplane mode. After reconnect and repeated Sync, DEV read-back showed one capture, one part, and no duplicate. The first HTTP acknowledgement was not instrumented, so this does not prove the client lost that exact acknowledgement.
+- R9D2 was manually corrected to destination type Note and confirmed in the app. DEV showed one active Note destination and one confirmed provenance link; opening Notes and Ideas showed the same marker.
+- Synthetic text K4M9 preserved spaces, café, 🧪, two real newlines and three reviewable parts; it was saved and restored from trash through the normal UI. Additional Android input marker `QA-SIMPLELIFE-F2-ANDROID-TEXT-20261205-PHYS` was entered with the on-screen Android keyboard visible, saved by the normal button, synced as one processed capture/part, then soft-deleted through the UI; DEV confirmed one historical row, one soft-deleted, zero active. ADB input injection was used, so this does not certify a human keypress or external physical keyboard.
+- CI #1084 exact-HEAD E2E covered search/pagination beyond 250 and duplicate detection without automatic merge/deletion. These are CI results, not separate physical manual runs.
+- In DEV, the private bucket `inbox-voice-private` remained `public=false`. Before the TTS capture, a read-only RLS transaction under synthetic owner B saw zero visible rows in `storage.objects` and `capture_audio_asset`, then rolled back. This is not a real second-session Storage API attempt.
+- With the owner's explicit authorization, Android Chrome recorded one short Spanish SpeechSynthesis TTS phrase using voice `es_ES`. The UI showed recording in progress, then “Audio original guardado en privado.” DEV aggregate read-back showed one recent asset row (`status=uploaded`), one recent object in the private bucket, and `public=false`. The query returned no asset ID, path/name, transcript, or bytes. The asset is not linked to a capture yet and remains ready for local transcription; no transcription, playback, download, or external provider call was performed.
+- At normal Android scale (1080×2400), the **Grabar audio**, **Detener y guardar**, and saved-private status were visible and legible. The microphone permission prompt did not appear in this run (Chrome already had permission), so the first-time prompt flow remains unverified.
+- Owner reports a synthetic owner-B account is open in Chrome Incognito on the PC. The agent's Chrome control connection is currently unavailable, so the real second-session Storage API test remains unverified. Do not share account credentials in chat.
+- The earlier K4M8 malformed newline fixture and A7C1 repeated-tap synthetic fixture remain as recorded below. No owner records were removed.
+- The 28 November owner-confirmed record in section 17 reports three local transcripts saved as Inbox captures with one source part each. No pre-existing private audio was reopened in this session.
+- Recovery-key custody/rotation and independent human review remain waived by the owner for this test account; no recovery key was read or stored.
 
 ## 1. Desktop owner acceptance
 
-- [x] Sign in as owner and open Inbox (authenticated Preview plus physical Android session).
-- [x] Save a text capture with accents, emoji, leading/trailing spaces, and multiple items (K4M9; exact DEV source and three parts; note physical keyboard entry was not verified).
-- [x] Confirm exact original-source preservation (K4M9 read-back).
-- [x] Verify the synthetic classifier proposal remains advisory until owner action (prior synthetic proposal/rejection evidence; R9D2 was manually confirmed only afterward).
-- [x] Manually confirm a destination and open the provenance destination (R9D2; DEV link plus Notes and Ideas view showed the same marker).
-- [x] Search/pagination beyond the first 250 archive rows (exact-HEAD CI #1084 E2E; no separate physical manual run).
-- [x] Possible duplicates are flagged without automatic merge or deletion (exact-HEAD CI #1084 E2E; no separate physical manual run).
-- [x] Trash and restore a capture while preserving the source and parts (K4M9 physical UI + DEV read-back).
-- [x] Create/use the test account's offline vault. Recovery-key custody and physical key rotation were waived by the owner; no key was read or stored by the agent.
-- [x] Passphrase unlock and queued-capture recovery after offline Chrome cold start (physical Android; recovery-key rotation itself was waived).
-- [x] Save and sync a synthetic offline capture; DEV read-back showed one capture and one part (R9D2/C2D9).
-- [x] Repeat Sync without duplicate rows (R9D2; first acknowledgement caveat above).
+- [x] Open authenticated Inbox/Preview.
+- [x] Save synthetic text with accents, emoji, spaces, and multiple items (K4M9; exact DEV preservation and three reviewable parts).
+- [x] Confirm original-source preservation and advisory-only classifier behavior.
+- [x] Manually confirm a destination and open its provenance destination (R9D2).
+- [x] Search/pagination beyond the first 250 and duplicate detection without automatic merge or deletion (exact-HEAD CI #1084).
+- [x] Trash and restore a capture through the UI while preserving its source and parts (K4M9).
+- [x] Offline queue/cold-start recovery and repeat Sync without duplicates (R9D2; acknowledgement caveat above).
+- [x] Test-account vault recovery/key rotation and independent review were explicitly waived; no key was read.
 
 ## 2. Physical Android acceptance
 
 Perform on the owner's actual Android phone, not a desktop emulator.
 
-- [x] Open the DEV Preview online and retain its cached app shell for offline use.
-- [ ] Grant microphone permission only when prompted and record a synthetic voice sample. Not started: automatic review blocked the real mic action due ambient/private audio risk; owner decision is pending.
-- [ ] Verify a real synthetic voice object in the private bucket and test list/read/download denial through a second signed-in account. Bucket privacy and RLS pass in DEV/CI; real second-session Storage API access remains unverified.
-- [x] Transcribe the three owner-authorized recordings locally with Whisper.cpp (owner-confirmed historical PASS, 27 November; not repeated and no private audio was accessed in this session).
-- [x] Review and save local transcripts as Inbox captures (owner-confirmed historical PASS, 28 November; three captures/parts recorded in section 17; older contrary note is superseded).
-- [x] Save a synthetic offline text capture and sync it.
-- [x] Enable airplane mode, force-stop/reopen Chrome, unlock locally, and verify the queued capture remains (physical Android PASS).
-- [x] Reconnect and sync; DEV read-back confirms one capture/part for the tested marker. CI covers lost-ack replay and post-ack idempotency; local ciphertext-removal timing was not separately inspected on-device.
-- [x] Repeat the same sync without duplicates (R9D2; first acknowledgement caveat above).
-- [ ] Verify the physical microphone recording controls and prompt flow at normal display scale. Inbox text, classifier, confirmation, and trash/restore controls were exercised at normal display scale; voice recording itself remains open.
+- [x] Open the DEV Preview and retain its cached app shell.
+- [x] Record one short synthetic TTS voice sample using Chrome SpeechSynthesis, stop/save it through the normal controls, and verify the DEV private object exists. No audio bytes/path were read or played.
+- [ ] Verify denial of bucket list/read/download through Storage API from a second genuinely authenticated session. Owner reports account B is open in PC Incognito; the agent cannot inspect/control that Chrome window until its connection is enabled. Prior synthetic-owner SQL/RLS checks are useful but not equivalent.
+- [x] Verify normal-scale physical voice controls start/stop/save and saved-private confirmation at 1080×2400.
+- [ ] Verify first-time Chrome microphone permission prompt and its normal flow; no prompt appeared because permission was already available.
+- [x] Transcribe and save three owner-authorized historical recordings locally as Inbox captures (owner-confirmed PASS, 27–28 November; not repeated in this run; no pre-existing audio accessed).
+- [x] Save and sync a synthetic offline text capture.
+- [x] Enable airplane mode, force-stop/reopen Chrome, unlock locally and verify the queued capture remains.
+- [x] Reconnect and repeat Sync without duplicate rows. CI covers lost-ack replay and post-ack idempotency; the physical run did not instrument a lost HTTP acknowledgement.
+- [x] Use the normal Android text field and save action with the on-screen keyboard visible (ADB input events; not a human keypress or external physical keyboard).
+
 ## 3. Hosted scheduler acceptance (DEV only)
 
 Deployment order: apply the ordered Inbox migrations, deploy the queue/worker/process/dispatcher/scheduled Edge Functions plus the JWT-protected `inbox-voice-finalize` function, run `scripts/sql/bootstrap-inbox-scheduler-dev.sql` against `Simplelife_dev`, then run `scripts/sql/activate-inbox-scheduler.sql`. The bootstrap script stores only the public project URL/key in Vault; the migration generates the separate random scheduler token internally.
@@ -66,8 +66,8 @@ Deployment order: apply the ordered Inbox migrations, deploy the queue/worker/pr
 ## 4. Explicit limitations requiring owner/provider approval
 
 - **Transcription:** Whisper.cpp runs locally in the browser and does not send private audio to an external provider. On the physical Samsung SM-A165M (Android 17, Chrome 158.0.8127.92), 3/3 owner-authorized recordings were transcribed locally. This proves Android inference only: the owner did not press **Guardar transcripción como captura**, so Android save-as-capture persistence remains unverified. The original private audio assets were not changed or deleted.
-- **Model-backed classification:** still OPEN. ARIA's text-generation registry is not a verified audio/STT route, and the current Inbox classifier remains deterministic. Do not send private Inbox text externally before ARIA's safety PRs, current quota/capacity evidence, exact model and data-handling controls are deployed and reviewed. No paid usage is authorized.
-- **Voice recording:** private audio capture/storage is implemented in DEV; transcription remains disabled until the provider route above is integrated and verified.
+- **External generative/ARIA routing:** not a Phase 2 exit dependency; the adopted Phase 2 classifier is the first-party statistical `inbox-tfidf-hybrid-v1` documented in sections 17 and 36. Private Inbox data was not sent to an external provider and no paid inference was used.
+- **Voice recording/transcription:** capture and private Storage upload are implemented in DEV. This acceptance run verified capture/storage only; the newly recorded synthetic TTS sample was not transcribed or played back. Local on-device Whisper.cpp is the accepted transcription route; no remote provider was invoked.
 - The offline vault recovers with its one-time 256-bit recovery key. If the owner loses both the passphrase and the recovery key, the locally encrypted queue is unrecoverable by design.
 - This DEV acceptance does not certify production deployment or production data migration.
 
