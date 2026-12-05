@@ -298,8 +298,8 @@ Deno.test("creates a timed Inbox Event without coercing it to all-day", async ()
   const args = calls.rpcArgs as Record<string, unknown>;
   const record = args.p_event_record as Record<string, unknown>;
   assertEquals(record.temporal_kind, "zoned_civil", "temporal kind is timed");
-  assertEquals(record.start_local_datetime, "2026-12-05T10:00:00.000", "preserved local start");
-  assertEquals(record.end_local_datetime, "2026-12-05T11:00:00.000", "preserved local end");
+  assertEquals(record.start_local, "2026-12-05T10:00:00.000", "preserved local start");
+  assertEquals(record.end_local, "2026-12-05T11:00:00.000", "preserved local end");
   assertEquals(record.time_zone, "America/Havana", "preserved IANA timezone");
   assertEquals(record.start_date, null, "timed Event has no all-day date");
 });
