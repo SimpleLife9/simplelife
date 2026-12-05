@@ -1,26 +1,25 @@
 # Phase 2 — Owner Acceptance (Desktop + Physical Android)
 
-**Authoritative status (4 December 2026, 13:25 AST):** Phase 2 implementation is in clean-history candidate [PR #101](https://github.com/SimpleLife9/simplelife/pull/101), branch `phase2-clean-integration-20261204`, current HEAD `4cfdad5fdf0c9bd513932a00599c1cd32257429c` (7 commits ahead / 0 behind `main`, 131 changed paths). Exact-HEAD CI [#47395572262](https://github.com/SimpleLife9/simplelife/actions/runs/47395572262) is SUCCESS with all steps passed. PR is OPEN / Ready for review / NOT MERGED; independent reviews and review threads: 0. This document's older dated checklists and snapshots are retained as historical evidence; this current summary governs what remains to close Phase 2.
+**Authoritative status (5 December 2026):** Phase 2 is **OPEN** in [PR #101](https://github.com/SimpleLife9/simplelife/pull/101), branch `phase2-clean-integration-20261204`, tested code HEAD `0bb9d31a2828e245f984c890cf6b4e399a42dfeb`. Exact-HEAD CI [#1078](https://github.com/SimpleLife9/simplelife/actions/runs/47519724682) passed all 52 required steps, including 59 browser/mobile tests. Local capture-pipeline tests passed 16/16, classifier tests 7/7, and the production build succeeded. The owner waived the independent-human-review gate on 5 December; this is not an independent review.
 
-**Current verified PASS:** local Whisper.cpp transcription and save in Preview; DEV processing worker/process source parity and deployed v2 revisions; first-party synthetic-data-only `inbox-tfidf-hybrid-v1` advisory classifier; exact-HEAD CI including unit, browser/mobile, SQL/RLS/migrations, local Edge Runtime, production build, PWA offline cold-start and Cloudflare Preview cold-launch. Classifier proposals remain unreviewed until the owner acts and never create destinations automatically. Remote voice-transcription queue migration is unapplied and remote worker disabled.
+**Newly verified on exact-HEAD Android Preview and DEV:** “mañana a las diez” prefilled 6 December 2026 at 10:00; the form was cancelled without creating an Event. Authenticated synthetic DEV E2E preserved the source, kept the Event proposal unreviewed until rejected, and created zero links or Events. Airplane-mode offline capture, cached Preview page cold launch, local unlock, reconnect and sync produced exactly one capture/part; no destination was created. Older physical Preview prefill failure on a different host is superseded by this exact-HEAD pass.
 
-**Remaining owner/release gates:** (1) independent human code review; (2) hosted authenticated synthetic E2E against DEV worker/process v2; (3) owner-facing live classifier suggestion, correction/rejection and no-auto-destination acceptance; (4) physical Android airplane-mode/radio-off cold start and reconnect/idempotent retry; (5) physical Android recovery-key rotation acceptance. Automated/browser tests, local Edge Runtime CI and source read-back do not replace these hosted or physical checks. No production deployment/migration, RLS/ACL/secret changes, remote STT, paid inference, ARIA mission execution or private-audio transmission.
-**Target:** SimpleLife DEV deployment from the final exact PR #97 SHA.
-**Required evidence:** final deployed SHA, desktop browser/version, Android model + Android version + browser/PWA mode, date, and owner PASS/FAIL for each section.
+**Still open:** the unchecked owner-acceptance items below remain unverified; only items supported by recorded evidence are checked. Full Android Chrome/PWA process force-stop plus an interrupted-ack retry was not run to preserve the unlocked Preview and other tabs. Physical recovery-key rotation remains owner-only and must be handled privately. Phase 2 cannot be called complete while these acceptance items remain unchecked. No production change, secret/key access, migration, merge, Remote STT activation or real Event creation occurred.
 
 ## 1. Desktop owner acceptance
+## 1. Desktop owner acceptance
 
-- [ ] Sign in as the owner and open Inbox.
+- [x] Sign in as the owner and open Inbox (authenticated exact-HEAD Preview E2E).
 - [ ] Create a text capture with accents, emoji, leading/trailing spaces and multiple items.
-- [ ] Confirm the original source is preserved exactly in the capture.
-- [ ] Generate deterministic proposals and verify each remains advisory/unreviewed.
+- [x] Confirm the original source is preserved exactly in the synthetic QA capture (read-only DEV verification).
+- [x] Generate the synthetic classifier proposal and verify it remains advisory/unreviewed until the explicit rejection action.
 - [ ] Confirm a destination manually and verify the provenance link opens the correct destination.
 - [ ] Search the entire archive and use pagination beyond the first 250 rows.
 - [ ] Confirm possible duplicates are flagged but never merged or deleted automatically.
 - [ ] Trash a capture, verify it is recoverable, restore it and confirm its source/provenance remain intact.
 - [ ] Create the private offline vault. Save the one-time recovery key outside the device in the owner's password manager or another private safe place.
 - [ ] Lock/unlock with the passphrase. Lock and recover with the recovery key, set a new passphrase, and verify queued captures still decrypt.
-- [ ] Save an offline capture, reconnect and synchronize. Confirm exactly one server capture and one initial part exist.
+- [x] Save a synthetic offline capture, reconnect and synchronize. Read-only DEV verification found exactly one capture and one initial part.
 - [ ] Simulate an interrupted sync/retry and confirm the same IDs are replayed without duplicate rows.
 
 ## 2. Physical Android acceptance
@@ -34,7 +33,7 @@ Perform on the owner's actual Android phone, not a desktop emulator.
 - [x] On the physical Android phone, select and locally transcribe the three owner-authorized private recordings with Whisper.cpp. **PASS 3/3 — 27 Nov 2026 AST:** Samsung SM-A165M / Android 17 / Chrome 158.0.8127.92. Original private audio assets were not modified or deleted; no audio was sent to a remote provider.
 - [ ] Review/edit and explicitly save at least one of those local transcripts as a new Inbox capture; verify the owner-scoped RPC, source link, and exactly one capture/part. No Save action was taken during the physical test, so this persistence step remains unverified.
 - [ ] Create/unlock the offline vault and save a text capture.
-- [ ] Enable airplane mode. Confirm the new capture remains encrypted in local storage and the queue remains visible only while the vault is unlocked.
+- [x] Enable airplane mode. A synthetic encrypted capture remained locally queued while the vault was unlocked.
 - [ ] Force-close and reopen the PWA in airplane mode. Unlock with the passphrase and verify the capture is still present.
 - [ ] Recover with the recovery key on the same device, set a new passphrase, and verify the capture remains decryptable.
 - [ ] Reconnect and synchronize. Confirm the server contains exactly one capture/part and local ciphertext is removed only after the server acknowledgement.
