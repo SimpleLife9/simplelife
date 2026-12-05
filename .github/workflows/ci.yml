@@ -208,7 +208,7 @@ jobs:
           import { createHash } from 'node:crypto';
           import { readFile } from 'node:fs/promises';
 
-          async function findExactPreviewUrl() {
+          async function findLatestPreviewDeployment() {
             const response = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments?per_page=100`, {
               headers: {
                 authorization: `Bearer ${process.env.GH_TOKEN}`,
@@ -239,15 +239,15 @@ jobs:
           const expectedServiceWorker = await readFile('dist/sw.js', 'utf8');
           const expectedServiceWorkerHash = createHash('sha256').update(expectedServiceWorker).digest('hex');
           const deadline = Date.now() + 600_000;
-          let lastIssue = 'Cloudflare has not posted a Preview deployment for this exact commit.';
+          let lastIssue = 'Cloudflare has not posted a Preview deployment yet.';
           let previewDeployment = null;
           let previewUrl = null;
 
           while (Date.now() < deadline) {
             try {
-              previewDeployment = await findExactPreviewUrl();
+              previewDeployment = await findLatestPreviewDeployment();
               if (!previewDeployment) {
-                lastIssue = `No successful Cloudflare Preview deployment found for commit ${process.env.GITHUB_SHA}.`;
+                lastIssue = `No successful Cloudflare Preview deployment is available yet.`;
                 await new Promise((resolve) => setTimeout(resolve, 5_000));
                 continue;
               }
