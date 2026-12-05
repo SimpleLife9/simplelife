@@ -1946,7 +1946,7 @@ test('Inbox can link a capture to an existing Project and preserve provenance', 
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page.getByRole('heading', { name: 'Hoy', exact: true })).toBeVisible();
   await page.locator('.side-nav').getByRole('button', { name: /Inbox/ }).click();
-  await page.getByRole('button', { name: 'Organizar captura: ' + source }).click();
+  await page.getByRole('button', { name: 'Organizar captura: Llamar al proveedor antes del viernes' }).click();
   const organizer = page.getByRole('dialog', { name: 'Organizar captura' });
   await organizer.getByLabel('Tipo de destino').selectOption('project');
   await organizer.getByLabel('Proyecto existente').selectOption(project.id);
@@ -2043,7 +2043,7 @@ test('Inbox can turn a reviewed capture into an Agenda Event with an owner-scope
   await expect(page.getByRole('heading', { name: 'Hoy', exact: true })).toBeVisible();
   await page.locator('.side-nav').getByRole('button', { name: /Inbox/ }).click();
 
-  await page.getByRole('button', { name: 'Organizar captura: Llamar al proveedor antes del viernes' }).click();
+  await page.getByRole('button', { name: 'Organizar captura: ' + source }).click();
   const organizer = page.getByRole('dialog', { name: 'Organizar captura' });
   await organizer.getByLabel('Tipo de destino').selectOption('event');
   await organizer.getByLabel('Nombre del evento').fill('Llamar al proveedor');
