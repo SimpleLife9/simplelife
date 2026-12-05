@@ -155,15 +155,56 @@ export function isInboxDestinationReady(destinationType) {
   return CONFIRMABLE_INBOX_DESTINATIONS.has(destinationType);
 }
 
+const SPANISH_HOURS = Object.freeze({
+  una: 1, uno: 1, un: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6,
+  siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12,
+  trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17,
+  dieciocho: 18, diecinueve: 19, veinte: 20, veintiuno: 21,
+  veintiun: 21, veintidos: 22, veintitres: 23,
+});
+
+function normalizeSpanishText(value) {
+  return String(value || '').normalize('NFKC').toLocaleLowerCase('es')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
 /** Infer an explicit 24-hour clock time from Spanish capture text without guessing AM/PM. */
 export function inferCaptureEventTime(value) {
-  const text = String(value || '').normalize('NFKC').toLocaleLowerCase('es');
-  const match = /\b(?:a\s+las?|para\s+las?)\s+(\d{1,2})(?::(\d{2}))?\b/u.exec(text);
+  const text = normalizeSpanishText(value);
+  const match = /\b(?:a\s+las?|para\s+las?)\s+(\d{1,2}|una?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|veintiun[oa]?|veintidos|veintitres)(?::(\d{2})|\s+y\s+(media|cuarto)|\s+menos\s+(cuarto))?/u.exec(text);
   if (!match) return '';
-  const hour = Number(match[1]);
-  const minute = Number(match[2] ?? 0);
-  if (hour > 23 || minute > 59) return '';
+  let hour = /^\d+$/.test(match[1]) ? Number(match[1]) : SPANISH_HOURS[match[1]];
+  let minute = match[2] ? Number(match[2]) : match[3] === 'media' ? 30 : match[3] === 'cuarto' ? 15 : 0;
+  if (match[4] === 'cuarto') {
+    hour -= 1;
+    minute = 45;
+  }
+  if (hour < 0 || hour > 23 || minute > 59) return '';
   return String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0');
+}
+
+/** Infer only explicit relative Spanish dates, using the app's Cuba calendar day. */
+export function inferCaptureEventDate(value, { now = new Date(), timeZone = 'America/Havana' } = {}) {
+  const text = normalizeSpanishText(value);
+  const offset = /\bpasado\s+manana\b/u.test(text) ? 2
+    : /\bmanana\b/u.test(text) ? 1
+      : /\bhoy\b/u.test(text) ? 0 : null;
+  if (offset === null || !(now instanceof Date) || !Number.isFinite(now.getTime())) return '';
+
+  let dateParts;
+  try {
+    dateParts = new Intl.DateTimeFormat('en', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(now).reduce((parts, item) => {
+      if (item.type !== 'literal') parts[item.type] = item.value;
+      return parts;
+    }, {});
+  } catch {
+    return '';
+  }
+  const date = new Date(Date.UTC(Number(dateParts.year), Number(dateParts.month) - 1, Number(dateParts.day) + offset));
+  return [date.getUTCFullYear(), String(date.getUTCMonth() + 1).padStart(2, '0'),
+    String(date.getUTCDate()).padStart(2, '0')].join('-');
 }
 
 /** Build the exact temporal contract for an Inbox-confirmed Agenda Event. */
