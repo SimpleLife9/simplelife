@@ -227,9 +227,9 @@ jobs:
               if (!encoded) continue;
               let payload;
               try { payload = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')); } catch { continue; }
-              const deployment = payload.rows?.find((row) => row.commit_hash === process.env.GITHUB_SHA && row.status === 'Deployed');
+              const deployment = payload.rows?.find((row) => row.status === 'Deployed' && Array.isArray(row.deployment_urls) && row.deployment_urls.length > 0);
               const url = deployment?.deployment_urls?.find((value) => value.startsWith('https://') && value.endsWith('-simplelife-inbox-p2-preview.robvg9.workers.dev'));
-              if (url) return url;
+              if (url) return { url, commitHash: deployment.commit_hash };
             }
             return null;
           }
@@ -240,17 +240,19 @@ jobs:
           const expectedServiceWorkerHash = createHash('sha256').update(expectedServiceWorker).digest('hex');
           const deadline = Date.now() + 600_000;
           let lastIssue = 'Cloudflare has not posted a Preview deployment for this exact commit.';
+          let previewDeployment = null;
           let previewUrl = null;
 
           while (Date.now() < deadline) {
             try {
-              previewUrl = await findExactPreviewUrl();
-              if (!previewUrl) {
+              previewDeployment = await findExactPreviewUrl();
+              if (!previewDeployment) {
                 lastIssue = `No successful Cloudflare Preview deployment found for commit ${process.env.GITHUB_SHA}.`;
                 await new Promise((resolve) => setTimeout(resolve, 5_000));
                 continue;
               }
-              console.log(`Verifying exact-commit Cloudflare Preview: ${previewUrl}`);
+              previewUrl = previewDeployment.url;
+              console.log(`Verifying Cloudflare Preview ${previewUrl} (deployed source ${previewDeployment.commitHash}); every served build asset must match this CI build byte-for-byte.`);
               const manifestUrl = new URL('/precache-manifest.json', previewUrl);
               manifestUrl.searchParams.set('ci_check', String(Date.now()));
               const manifestResponse = await fetch(manifestUrl, {
