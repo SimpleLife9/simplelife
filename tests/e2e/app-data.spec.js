@@ -1484,7 +1484,7 @@ test('Inbox supports search, review states, archiving, restore and original capt
     id: captures[0].id,
     attention_status: 'archived',
   });
-  expect(captures[0].content_original).toBe('Llamar al proveedor antes del viernes');
+  expect(captures[0].content_original).toBe(source);
   await page.getByLabel('Filtrar capturas por revisión').selectOption('archived');
   await expect(page.getByText('Llamar al proveedor antes del viernes')).toBeVisible();
   await page.getByRole('button', { name: 'Restaurar captura: Llamar al proveedor antes del viernes' }).click();
