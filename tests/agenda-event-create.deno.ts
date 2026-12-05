@@ -49,9 +49,25 @@ function mockContext({
   rpcError?: unknown;
   protectedBlocks?: Record<string, unknown>[];
 } = {}) {
-  const calls: Record<string, unknown> = { rpc: 0, rpcArgs: null, profileLookup: 0, ledgerLookup: 0 };
+  const calls: Record<string, unknown> = { rpc: 0, rpcArgs: null, profileLookup: 0, ledgerLookup: 0, preferenceLookup: 0 };
   const supabase = {
     from(table: string) {
+      if (table === "user_preference") {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async maybeSingle() {
+                    calls.preferenceLookup = Number(calls.preferenceLookup) + 1;
+                    return { data: { time_zone: "America/Havana" }, error: null };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
       if (table !== "user_profile") throw new Error("unexpected user client table " + table);
       return {
         select() {
@@ -91,18 +107,7 @@ function mockContext({
           },
         };
       }
-      if (table === "user_preference") {
-        return {
-          select() {
-            return {
-              eq() {
-                return { async maybeSingle() { return { data: { time_zone: "America/Havana" }, error: null }; } };
-              },
-            };
-          },
-        };
-      }
-      if (table === "protected_time_block") {
+remove admin preference mock      if (table === "protected_time_block") {
         const query: any = {
           select() { return this; },
           eq() { return this; },
