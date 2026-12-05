@@ -2035,7 +2035,15 @@ test('Inbox can turn a reviewed capture into an Agenda Event with an owner-scope
   const source = 'Llamar al proveedor mañana a las diez';
   captures[0].content_original = source;
   captureParts[0].original_fragment = source;
-  await page.clock.setFixedTime(new Date('2026-12-05T16:00:00.000Z'));
+  const todayParts = new Intl.DateTimeFormat('en', {
+    timeZone: 'America/Havana', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date()).reduce((parts, item) => {
+    if (item.type !== 'literal') parts[item.type] = item.value;
+    return parts;
+  }, {});
+  const tomorrowDate = new Date(Date.UTC(Number(todayParts.year), Number(todayParts.month) - 1, Number(todayParts.day) + 1));
+  const expectedTomorrow = [tomorrowDate.getUTCFullYear(), String(tomorrowDate.getUTCMonth() + 1).padStart(2, '0'),
+    String(tomorrowDate.getUTCDate()).padStart(2, '0')].join('-');
   await page.goto('/');
   await page.getByLabel('Correo electrónico').fill(authUser.email);
   await page.getByLabel('Contraseña').fill('not-a-real-password');
@@ -2047,7 +2055,7 @@ test('Inbox can turn a reviewed capture into an Agenda Event with an owner-scope
   const organizer = page.getByRole('dialog', { name: 'Organizar captura' });
   await organizer.getByLabel('Tipo de destino').selectOption('event');
   await organizer.getByLabel('Nombre del evento').fill('Llamar al proveedor');
-  await expect(organizer.getByLabel('Fecha del evento')).toHaveValue('2026-12-06');
+  await expect(organizer.getByLabel('Fecha del evento')).toHaveValue(expectedTomorrow);
   await expect(organizer.getByLabel('Hora de inicio del evento')).toHaveValue('10:00');
   expect(insertedAgendaEvents).toHaveLength(0);
   await organizer.getByRole('button', { name: 'Confirmar y organizar' }).click();
@@ -2058,8 +2066,8 @@ test('Inbox can turn a reviewed capture into an Agenda Event with an owner-scope
     title: 'Llamar al proveedor',
     temporalKind: 'zoned_civil',
     timeZone: 'America/Havana',
-    startLocalDateTime: '2026-12-06T10:00',
-    endLocalDateTime: '2026-12-06T11:00',
+    startLocalDateTime: expectedTomorrow + 'T10:00',
+    endLocalDateTime: expectedTomorrow + 'T11:00',
   });
   expect(idempotencyRequests[0].key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   expect(insertedAgendaEvents).toHaveLength(1);
