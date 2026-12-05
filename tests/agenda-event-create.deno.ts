@@ -281,3 +281,25 @@ Deno.test("requires a UUIDv7 idempotency key and a bounded JSON body", async () 
   assertEquals(oversized.status, 413, "oversized body");
   assertEquals(calls.rpc, 0, "invalid request never writes");
 });
+
+Deno.test("creates a timed Inbox Event without coercing it to all-day", async () => {
+  const { ctx, calls } = mockContext();
+  const response = await handleRequest(request({
+    title: "QA TEST evento de demo mañana a las 10",
+    temporalKind: "zoned_civil",
+    timeZone: "America/Havana",
+    startLocalDateTime: "2026-12-05T10:00",
+    endLocalDateTime: "2026-12-05T11:00",
+  }), ctx, {
+    now: () => "2026-12-04T18:00:00.000Z",
+    newEventId: () => EVENT_ID,
+  });
+  assertEquals(response.status, 201, "timed Event create status");
+  const args = calls.rpcArgs as Record<string, unknown>;
+  const record = args.p_event_record as Record<string, unknown>;
+  assertEquals(record.temporal_kind, "zoned_civil", "temporal kind is timed");
+  assertEquals(record.start_local_datetime, "2026-12-05T10:00:00.000", "preserved local start");
+  assertEquals(record.end_local_datetime, "2026-12-05T11:00:00.000", "preserved local end");
+  assertEquals(record.time_zone, "America/Havana", "preserved IANA timezone");
+  assertEquals(record.start_date, null, "timed Event has no all-day date");
+});
