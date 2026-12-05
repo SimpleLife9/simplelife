@@ -889,7 +889,7 @@ async function mockSupabaseSession(page, initialData = {}) {
     if (url.pathname === '/functions/v1/agenda-event-create' && method === 'POST') {
       const requestBody = request.postDataJSON();
       const event = requestBody.event;
-      const key = request.headers()['idempotency-key'] || '';
+      const key = requestBody.idempotencyKey || request.headers()['idempotency-key'] || '';
       const decisions = Array.isArray(requestBody.protectedTimeDecisions) ? requestBody.protectedTimeDecisions : [];
       idempotencyRequests.push({ key, event, protectedTimeDecisions: decisions });
       const accepted = new Map(decisions.map((item) => [
