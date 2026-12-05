@@ -172,6 +172,7 @@ export async function handleRequest(
       now,
     });
     const conflictAssessment = await assessOwnerProtectedTimeConflicts({
+      supabase: ctx.supabase,
       supabaseAdmin: ctx.supabaseAdmin,
       ownerProfileId: profile.profileId,
       event: candidateRecord,
