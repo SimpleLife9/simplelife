@@ -1484,7 +1484,7 @@ test('Inbox supports search, review states, archiving, restore and original capt
     id: captures[0].id,
     attention_status: 'archived',
   });
-  expect(captures[0].content_original).toBe(source);
+  expect(captures[0].content_original).toBe('Llamar al proveedor antes del viernes');
   await page.getByLabel('Filtrar capturas por revisión').selectOption('archived');
   await expect(page.getByText('Llamar al proveedor antes del viernes')).toBeVisible();
   await page.getByRole('button', { name: 'Restaurar captura: Llamar al proveedor antes del viernes' }).click();
@@ -2090,7 +2090,7 @@ test('Inbox can turn a reviewed capture into an Agenda Event with an owner-scope
   expect(reviewAuditEvents.map((event) => event.action).sort()).toEqual(['capture.attention_status_changed', 'capture.part_reviewed'].sort());
   expect(reviewAuditEvents.find((event) => event.action === 'capture.attention_status_changed').details).toMatchObject({ attention_status_before: 'needs_review', attention_status_after: 'reviewed' });
   await expect(page.getByRole('button', { name: 'Abrir Agenda' })).toBeVisible();
-  expect(captures[0].content_original).toBe('Llamar al proveedor antes del viernes');
+  expect(captures[0].content_original).toBe(source);
 });
 
 test('Projects support search, lifecycle, editing, archive, restore and linked task detail', async ({ page }) => {
