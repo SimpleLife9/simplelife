@@ -266,6 +266,7 @@ export async function handleRequest(
         ? input.protectedTimeDecisions
         : retainExistingConsent ? priorDecisions : [];
       let conflictAssessment = await assessOwnerProtectedTimeConflicts({
+        supabase: ctx.supabase,
         supabaseAdmin: ctx.supabaseAdmin,
         ownerProfileId: profile.profileId,
         event: candidateRecord,
