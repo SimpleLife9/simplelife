@@ -99,13 +99,6 @@ export async function handleRequest(
   const profile = await resolveActiveEventProfile(ctx);
   if (!profile.ok) return json({ error: profile.code }, profile.status);
 
-  let idempotencyKey: string;
-  try {
-    idempotencyKey = normalizeEventIdempotencyKey(request.headers.get("idempotency-key"));
-  } catch (error) {
-    return json({ error: error instanceof Error ? error.message : "INVALID_IDEMPOTENCY_KEY" }, 422);
-  }
-
   let raw: string | null;
   try {
     raw = await readBoundedBody(request);
@@ -118,10 +111,17 @@ export async function handleRequest(
   try { body = JSON.parse(raw); } catch { return json({ error: "VALID_JSON_REQUIRED" }, 400); }
   if (!body || typeof body !== "object" || Array.isArray(body)
     || !("event" in body)
-    || Object.keys(body).some((key) => !["event", "protectedTimeDecisions"].includes(key))) {
+    || Object.keys(body).some((key) => !["event", "protectedTimeDecisions", "idempotencyKey"].includes(key))) {
     return json({ error: "BODY_MUST_CONTAIN_EVENT_AND_OPTIONAL_PROTECTED_TIME_DECISIONS" }, 422);
   }
-  const input = body as { event: unknown; protectedTimeDecisions?: unknown };
+  const input = body as { event: unknown; protectedTimeDecisions?: unknown; idempotencyKey?: unknown };
+  let idempotencyKey: string;
+  try {
+    const bodyKey = typeof input.idempotencyKey === "string" ? input.idempotencyKey : null;
+    idempotencyKey = normalizeEventIdempotencyKey(bodyKey ?? request.headers.get("idempotency-key"));
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "INVALID_IDEMPOTENCY_KEY" }, 422);
+  }
   const requestedProtectedTimeDecisions = input.protectedTimeDecisions ?? [];
   if (!Array.isArray(requestedProtectedTimeDecisions)) {
     return json({ error: "PROTECTED_TIME_DECISIONS_MUST_BE_AN_ARRAY" }, 422);
