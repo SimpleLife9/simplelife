@@ -11,7 +11,7 @@ import { LocalVoiceTranscriptionPanel } from './components/LocalVoiceTranscripti
 import { createIndexedDbOfflineStorage, createOfflineCaptureVault } from './offline/private-offline-vault.js';
 import { getOfflineVaultUserMessage } from './offline/offline-vault-errors.js';
 import { CapturePartPersistenceError, persistTextCapture } from './data/capture-repository.js';
-import { buildInboxEventTemporal, getSuggestedDestinationType, inferCaptureEventTime, isInboxDestinationReady } from './domain/capture-pipeline.js';
+import { buildInboxEventTemporal, getSuggestedDestinationType, inferCaptureEventDate, inferCaptureEventTime, isInboxDestinationReady } from './domain/capture-pipeline.js';
 
 function formatCaptureTimestamp(value) {
   return new Intl.DateTimeFormat('es', {
@@ -680,7 +680,7 @@ export function InboxPage({ profile, refreshKey, runAction, busy, setActivePage,
     setTaskPriority('3');
     setTaskDueDate('');
     setEventTitle(source.slice(0, 200));
-    setEventDate('');
+    setEventDate(inferCaptureEventDate(source));
     setEventTime(inferCaptureEventTime(source));
     setNoteTitle('');
     setListMode('new');
