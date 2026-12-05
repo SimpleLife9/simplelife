@@ -107,7 +107,7 @@ function mockContext({
           },
         };
       }
-remove admin preference mock      if (table === "protected_time_block") {
+      if (table === "protected_time_block") {
         const query: any = {
           select() { return this; },
           eq() { return this; },
