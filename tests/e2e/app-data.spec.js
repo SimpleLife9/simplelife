@@ -1946,7 +1946,7 @@ test('Inbox can link a capture to an existing Project and preserve provenance', 
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page.getByRole('heading', { name: 'Hoy', exact: true })).toBeVisible();
   await page.locator('.side-nav').getByRole('button', { name: /Inbox/ }).click();
-  await page.getByRole('button', { name: 'Organizar captura: Llamar al proveedor antes del viernes' }).click();
+  await page.getByRole('button', { name: 'Organizar captura: ' + source }).click();
   const organizer = page.getByRole('dialog', { name: 'Organizar captura' });
   await organizer.getByLabel('Tipo de destino').selectOption('project');
   await organizer.getByLabel('Proyecto existente').selectOption(project.id);
@@ -2032,6 +2032,10 @@ test('Inbox marks normalized duplicate text without merging or deleting captures
 
 test('Inbox can turn a reviewed capture into an Agenda Event with an owner-scoped provenance link', async ({ page }) => {
   const { captures, captureParts, idempotencyRequests, insertedAgendaEvents, insertedCaptureLinks, reviewRequests, reviewAuditEvents } = await mockSupabaseSession(page);
+  const source = 'Llamar al proveedor mañana a las diez';
+  captures[0].content_original = source;
+  captureParts[0].original_fragment = source;
+  await page.clock.install({ time: new Date('2026-12-05T16:00:00.000Z') });
   await page.goto('/');
   await page.getByLabel('Correo electrónico').fill(authUser.email);
   await page.getByLabel('Contraseña').fill('not-a-real-password');
@@ -2043,16 +2047,19 @@ test('Inbox can turn a reviewed capture into an Agenda Event with an owner-scope
   const organizer = page.getByRole('dialog', { name: 'Organizar captura' });
   await organizer.getByLabel('Tipo de destino').selectOption('event');
   await organizer.getByLabel('Nombre del evento').fill('Llamar al proveedor');
-  await organizer.getByLabel('Fecha del evento').fill('2026-11-27');
+  await expect(organizer.getByLabel('Fecha del evento')).toHaveValue('2026-12-06');
+  await expect(organizer.getByLabel('Hora de inicio del evento')).toHaveValue('10:00');
+  expect(insertedAgendaEvents).toHaveLength(0);
   await organizer.getByRole('button', { name: 'Confirmar y organizar' }).click();
   await expect(page.getByText('Evento creado en Agenda y vinculado al Inbox.')).toBeVisible();
 
   expect(idempotencyRequests).toHaveLength(1);
   expect(idempotencyRequests[0].event).toEqual({
     title: 'Llamar al proveedor',
-    temporalKind: 'all_day',
-    startDate: '2026-11-27',
-    endDateExclusive: '2026-11-28',
+    temporalKind: 'zoned_civil',
+    timeZone: 'America/Havana',
+    startLocalDateTime: '2026-12-06T10:00',
+    endLocalDateTime: '2026-12-06T11:00',
   });
   expect(idempotencyRequests[0].key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   expect(insertedAgendaEvents).toHaveLength(1);
