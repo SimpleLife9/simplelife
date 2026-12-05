@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  issues: read
 
 concurrency:
   group: simplelife-ci-v2-${{ github.ref }}
@@ -198,22 +199,57 @@ jobs:
       - name: Wait for Cloudflare branch Preview to match this production build
         if: github.event_name == 'pull_request'
         env:
-          PWA_PREVIEW_URL: https://feat-phase2-inbox-completion-v1-simplelife-inbox-p2-preview.robvg9.workers.dev
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           node --input-type=module <<'NODE'
           import { createHash } from 'node:crypto';
           import { readFile } from 'node:fs/promises';
+
+          async function findExactPreviewUrl() {
+            const response = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments?per_page=100`, {
+              headers: {
+                authorization: `Bearer ${process.env.GH_TOKEN}`,
+                accept: 'application/vnd.github+json',
+                'x-github-api-version': '2022-11-28',
+              },
+              signal: AbortSignal.timeout(10_000),
+            });
+            if (!response.ok) throw new Error(`GitHub PR comments returned HTTP ${response.status}`);
+            const comments = await response.json();
+            for (const comment of comments.reverse()) {
+              if (comment.user?.login !== 'cloudflare-workers-and-pages[bot]') continue;
+              const encoded = comment.body?.match(/cloudflare-bot-data\\]: #([A-Za-z0-9+/=]+)/)?.[1];
+              if (!encoded) continue;
+              let payload;
+              try { payload = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')); } catch { continue; }
+              const deployment = payload.rows?.find((row) => row.commit_hash === process.env.GITHUB_SHA && row.status === 'Deployed');
+              const url = deployment?.deployment_urls?.find((value) => /^https:\\/\\/[a-f0-9]+-simplelife-inbox-p2-preview\\.robvg9\\.workers\\.dev$/.test(value));
+              if (url) return url;
+            }
+            return null;
+          }
 
           const expected = JSON.parse(await readFile('dist/precache-manifest.json', 'utf8'));
           const expectedAssets = JSON.stringify([...expected.assets].sort());
           const expectedServiceWorker = await readFile('dist/sw.js', 'utf8');
           const expectedServiceWorkerHash = createHash('sha256').update(expectedServiceWorker).digest('hex');
           const deadline = Date.now() + 600_000;
-          let lastIssue = 'Preview deployment has not published the current build.';
+          let lastIssue = 'Cloudflare has not posted a Preview deployment for this exact commit.';
+          let previewUrl = null;
 
           while (Date.now() < deadline) {
             try {
-              const manifestUrl = new URL('/precache-manifest.json', process.env.PWA_PREVIEW_URL);
+              previewUrl = await findExactPreviewUrl();
+              if (!previewUrl) {
+                lastIssue = `No successful Cloudflare Preview deployment found for commit ${process.env.GITHUB_SHA}.`;
+                await new Promise((resolve) => setTimeout(resolve, 5_000));
+                continue;
+              }
+              console.log(`Verifying exact-commit Cloudflare Preview: ${previewUrl}`);
+              const manifestUrl = new URL('/precache-manifest.json', previewUrl);
               manifestUrl.searchParams.set('ci_check', String(Date.now()));
               const manifestResponse = await fetch(manifestUrl, {
                 cache: 'no-store',
@@ -233,7 +269,7 @@ jobs:
                 // The Service Worker is excluded from precache-manifest.json.
                 // Compare it separately so an old SW cannot pass this gate just
                 // because the JS/CSS content hashes stayed unchanged.
-                const swUrl = new URL('/sw.js', process.env.PWA_PREVIEW_URL);
+                const swUrl = new URL('/sw.js', previewUrl);
                 swUrl.searchParams.set('ci_check', String(Date.now()));
                 const swResponse = await fetch(swUrl, {
                   cache: 'no-store',
@@ -256,7 +292,7 @@ jobs:
                     '/experiments/stt-local/index.html',
                     '/experiments/stt-local/app.js',
                   ]) {
-                    const assetUrl = new URL(path, process.env.PWA_PREVIEW_URL);
+                    const assetUrl = new URL(path, previewUrl);
                     assetUrl.searchParams.set('ci_check', String(Date.now()));
                     const assetResponse = await fetch(assetUrl, {
                       cache: 'no-store',
@@ -281,7 +317,7 @@ jobs:
                   // Cloudflare's static asset headers must also be deployed.
                   // Send the same Fetch Metadata used by a browser navigation
                   // so this gate observes the actual app-document cache policy.
-                  const documentUrl = new URL('/', process.env.PWA_PREVIEW_URL);
+                  const documentUrl = new URL('/', previewUrl);
                   documentUrl.searchParams.set('ci_check', String(Date.now()));
                   const documentResponse = await fetch(documentUrl, {
                     cache: 'no-store',
@@ -318,7 +354,7 @@ jobs:
                         throw new Error('The CI app document does not reference an application JavaScript bundle.');
                       }
                       for (const path of [...new Set(appAssetPaths)]) {
-                        const assetUrl = new URL(path, process.env.PWA_PREVIEW_URL);
+                        const assetUrl = new URL(path, previewUrl);
                         assetUrl.searchParams.set('ci_check', String(Date.now()));
                         const assetResponse = await fetch(assetUrl, {
                           cache: 'no-store',
