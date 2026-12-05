@@ -154,3 +154,45 @@ export function getSuggestedDestinationType(category) {
 export function isInboxDestinationReady(destinationType) {
   return CONFIRMABLE_INBOX_DESTINATIONS.has(destinationType);
 }
+
+/** Infer an explicit 24-hour clock time from Spanish capture text without guessing AM/PM. */
+export function inferCaptureEventTime(value) {
+  const text = String(value || '').normalize('NFKC').toLocaleLowerCase('es');
+  const match = /\b(?:a\s+las?|para\s+las?)\s+(\d{1,2})(?::(\d{2}))?\b/u.exec(text);
+  if (!match) return '';
+  const hour = Number(match[1]);
+  const minute = Number(match[2] ?? 0);
+  if (hour > 23 || minute > 59) return '';
+  return String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0');
+}
+
+/** Build the exact temporal contract for an Inbox-confirmed Agenda Event. */
+export function buildInboxEventTemporal({ date, time = '', timeZone = 'America/Havana', durationMinutes = 60 } = {}) {
+  assert(typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date), 'A valid Event date is required.');
+  const [year, month, day] = date.split('-').map(Number);
+  const dateCheck = new Date(Date.UTC(year, month - 1, day));
+  assert(dateCheck.getUTCFullYear() === year && dateCheck.getUTCMonth() === month - 1
+    && dateCheck.getUTCDate() === day, 'Event date is invalid.');
+  if (!time) {
+    const endDateExclusive = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+    return Object.freeze({ temporalKind: 'all_day', startDate: date, endDateExclusive });
+  }
+  assert(typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time), 'Event time must use HH:mm.');
+  assert(typeof timeZone === 'string' && timeZone.length > 0, 'An IANA timezone is required.');
+  assert(Number.isSafeInteger(durationMinutes) && durationMinutes >= 1 && durationMinutes <= 1440,
+    'Event duration must be between 1 and 1440 minutes.');
+  const [hour, minute] = time.split(':').map(Number);
+  const start = Date.UTC(year, month - 1, day, hour, minute);
+  const end = new Date(start + durationMinutes * 60_000);
+  const endLocalDateTime = [
+    end.getUTCFullYear(), String(end.getUTCMonth() + 1).padStart(2, '0'),
+    String(end.getUTCDate()).padStart(2, '0'),
+  ].join('-') + 'T' + String(end.getUTCHours()).padStart(2, '0') + ':' +
+    String(end.getUTCMinutes()).padStart(2, '0');
+  return Object.freeze({
+    temporalKind: 'zoned_civil',
+    timeZone,
+    startLocalDateTime: date + 'T' + time,
+    endLocalDateTime,
+  });
+}
