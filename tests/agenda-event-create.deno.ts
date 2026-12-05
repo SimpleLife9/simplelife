@@ -17,9 +17,10 @@ async function body(response: Response): Promise<Record<string, unknown>> {
 function request(event: Record<string, unknown>, key = KEY, protectedTimeDecisions?: unknown): Request {
   return new Request("https://local.test/agenda-event-create", {
     method: "POST",
-    headers: { "content-type": "application/json", "idempotency-key": key },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({
       event,
+      idempotencyKey: key,
       ...(protectedTimeDecisions === undefined ? {} : { protectedTimeDecisions }),
     }),
   });
