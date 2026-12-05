@@ -11,7 +11,7 @@ import { LocalVoiceTranscriptionPanel } from './components/LocalVoiceTranscripti
 import { createIndexedDbOfflineStorage, createOfflineCaptureVault } from './offline/private-offline-vault.js';
 import { getOfflineVaultUserMessage } from './offline/offline-vault-errors.js';
 import { CapturePartPersistenceError, persistTextCapture } from './data/capture-repository.js';
-import { getSuggestedDestinationType, isInboxDestinationReady } from './domain/capture-pipeline.js';
+import { buildInboxEventTemporal, getSuggestedDestinationType, inferCaptureEventTime, isInboxDestinationReady } from './domain/capture-pipeline.js';
 
 function formatCaptureTimestamp(value) {
   return new Intl.DateTimeFormat('es', {
@@ -432,6 +432,7 @@ export function InboxPage({ profile, refreshKey, runAction, busy, setActivePage,
   const [taskDueDate, setTaskDueDate] = useState('');
   const [eventTitle, setEventTitle] = useState('');
   const [eventDate, setEventDate] = useState('');
+  const [eventTime, setEventTime] = useState('');
   const [noteTitle, setNoteTitle] = useState('');
   const [listMode, setListMode] = useState('new');
   const [selectedListId, setSelectedListId] = useState('');
@@ -680,6 +681,7 @@ export function InboxPage({ profile, refreshKey, runAction, busy, setActivePage,
     setTaskDueDate('');
     setEventTitle(source.slice(0, 200));
     setEventDate('');
+    setEventTime(inferCaptureEventTime(source));
     setNoteTitle('');
     setListMode('new');
     setSelectedListId(lists[0]?.id || '');
@@ -801,13 +803,9 @@ export function InboxPage({ profile, refreshKey, runAction, busy, setActivePage,
         });
         linkTarget = { task_id: ids.targetId };
       } else if (destinationType === 'event') {
-        const [year, month, day] = eventDate.split('-').map(Number);
-        const endDateExclusive = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+        const temporal = buildInboxEventTemporal({ date: eventDate, time: eventTime });
         const { data: eventData, error: eventError } = await supabase.functions.invoke('agenda-event-create', {
-          body: { event: {
-            title: eventTitle.trim(), temporalKind: 'all_day',
-            startDate: eventDate, endDateExclusive,
-          }, idempotencyKey: ids.targetId },
+          body: { event: { title: eventTitle.trim(), ...temporal }, idempotencyKey: ids.targetId },
         });
         if (eventError) throw eventError;
         if (!eventData?.eventId) throw new Error('Agenda no devolvió el identificador del evento.');
@@ -1108,7 +1106,8 @@ export function InboxPage({ profile, refreshKey, runAction, busy, setActivePage,
             {destinationType === 'event' && <>
               <label className="field"><span>Nombre del evento</span><input aria-label="Nombre del evento" maxLength={200} value={eventTitle} onChange={(event) => setEventTitle(event.target.value)} required disabled={busy} /></label>
               <label className="field"><span>Fecha del evento</span><input aria-label="Fecha del evento" type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} required disabled={busy} /></label>
-              <p className="capture-organizer-help">El evento se crea en Agenda como compromiso de día completo. La creación respeta los conflictos de tiempo protegido y usa una clave de idempotencia estable para evitar duplicados si reintentas.</p>
+              <label className="field"><span>Hora de inicio (opcional)</span><input aria-label="Hora de inicio del evento" type="time" value={eventTime} onChange={(event) => setEventTime(event.target.value)} disabled={busy} /></label>
+              <p className="capture-organizer-help">Si el texto original incluye «a las 10», la hora se propone automáticamente y puedes corregirla. Una hora crea un evento con duración inicial de 60 minutos en la zona horaria de Cuba; si dejas la hora vacía, será de día completo. La fecha y la hora se guardan por separado del texto original.</p>
             </>}
             {destinationType === 'goal' && <label className="field"><span>Meta existente</span><select aria-label="Meta existente" value={selectedDestinationId} onChange={(event) => setSelectedDestinationId(event.target.value)} required disabled={busy}><option value="">Selecciona una meta</option>{goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>}
             {destinationType === 'subgoal' && <label className="field"><span>Submeta existente</span><select aria-label="Submeta existente" value={selectedDestinationId} onChange={(event) => setSelectedDestinationId(event.target.value)} required disabled={busy}><option value="">Selecciona una submeta</option>{subgoals.map((subgoal) => { const parent = goals.find((goal) => goal.id === subgoal.goal_id); return <option key={subgoal.id} value={subgoal.id}>{(parent?.title ? parent.title + ' · ' : '') + subgoal.title}</option>; })}</select></label>}
