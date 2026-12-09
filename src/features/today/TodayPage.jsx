@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase.js';
 import { buildDashboardSnapshot } from '../../lib/dashboard.js';
 import { todayInHavana, formatDate, formatDuration } from '../../lib/date-time.js';
 import { useRows } from '../../shared/hooks/useRows.js';
+import { PlannerFocus } from './components/PlannerFocus.jsx';
 import { TaskRow } from './components/TaskRow.jsx';
 import { SectionTitle } from '../../shared/components/SectionTitle.jsx';
 import { EmptyState } from '../../shared/components/EmptyState.jsx';
@@ -63,6 +64,8 @@ export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage,
         <div className="summary-card summary-soft"><span>TIEMPO ESTIMADO</span><strong>{snapshot.estimatedTodayMinutes ? formatDuration(snapshot.estimatedTodayMinutes) : '—'}</strong><small>{snapshot.estimatedTodayCount} de {snapshot.dueToday.length} con estimación</small></div>
       </div>
     </div>
+
+    {!loading && !localError && !insightLoading && !insightError && !profile.offlineOnly && <PlannerFocus key={profile.id + today} tasks={tasks} goals={goals} subgoals={subgoals} contributionRelations={contributionRelations} today={today} />}
 
     <div className="today-insight-grid">
       <section className="today-insight-card today-progress-card" aria-label="Avance real de metas y proyectos">
