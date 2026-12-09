@@ -9,7 +9,7 @@ import { SectionTitle } from '../../shared/components/SectionTitle.jsx';
 import { EmptyState } from '../../shared/components/EmptyState.jsx';
 import { completeTodayTask, rescheduleTodayTask } from './services/today-tasks.js';
 
-export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage, setMorePage }) {
+export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage, setMorePage, openPlannerAgenda }) {
   const { rows: tasks, loading, localError } = useRows('task', profile, refreshKey, (query) => query
     .is('deleted_at', null)
     .order('priority', { ascending: true }).order('created_at', { ascending: false }));
@@ -65,7 +65,7 @@ export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage,
       </div>
     </div>
 
-    {!loading && !localError && !insightLoading && !insightError && !profile.offlineOnly && <PlannerFocus key={profile.id + today} tasks={tasks} goals={goals} subgoals={subgoals} contributionRelations={contributionRelations} today={today} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} openAgenda={() => setActivePage('agenda')} />}
+    {!loading && !localError && !insightLoading && !insightError && !profile.offlineOnly && <PlannerFocus key={profile.id + today} tasks={tasks} goals={goals} subgoals={subgoals} contributionRelations={contributionRelations} today={today} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} openAgenda={openPlannerAgenda} />}
 
     <div className="today-insight-grid">
       <section className="today-insight-card today-progress-card" aria-label="Avance real de metas y proyectos">
