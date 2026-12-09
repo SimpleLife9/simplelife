@@ -13,5 +13,6 @@ test('learning is a suggestion from multiple accepted days, never from a single 
  const rows=Array.from({length:5},(_,i)=>({plan_date:'2026-12-0'+(i+1),revision:1,decision:'accepted',capacity_minutes:60+i}));
  assert.equal(suggestCapacityPattern(rows.slice(0,4)),null);
  assert.deepEqual(suggestCapacityPattern(rows).minutes,62);
- assert.equal(suggestCapacityPattern([...rows,{...rows[0],revision:2,decision:'closed'}]),null);
+ assert.equal(suggestCapacityPattern([...rows,{...rows[0],revision:2,decision:'closed'}]).minutes,62);
+ assert.equal(suggestCapacityPattern([...rows,{...rows[0],revision:2,decision:'rejected'}]),null);
 });

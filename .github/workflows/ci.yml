@@ -177,6 +177,9 @@ jobs:
       - name: Test private daily summary scheduling and personal search isolation
         run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/planner-summary-search.test.sql
 
+      - name: Test milestone ownership and confirmed planner patterns
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/planner-milestones-patterns.test.sql
+
       - name: Test Protected Time to TaskSchedule conflict consent and audit in ephemeral local Postgres
         run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/agenda-protected-time-task-schedule-conflicts.test.sql
 

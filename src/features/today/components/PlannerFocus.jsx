@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import './planner-focus-mode.css';
 import {PlannerSummaryPanel} from './PlannerSummaryPanel.jsx';
-import {loadPlannerSettings} from '../services/planner-settings.js';
+import {loadPlannerSettings,saveCapacityPreference,clearCapacityPreference} from '../services/planner-settings.js';
 import {supabase} from '../../../lib/supabase.js';
 import {formatInstantInTimeZone} from '../../agenda/domain/temporal.js';
 import {dateKeyInTimeZone} from '../../../lib/date-time.js';
@@ -43,6 +44,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
  const [outcomeNote,setOutcomeNote]=useState('');
  const [pendingExecution,setPendingExecution]=useState(null);
  const [settings,setSettings]=useState(null);
+ const [concentrated,setConcentrated]=useState(false);
  const [preferredAreaId,setPreferredAreaId]=useState('');
  const [verifiedAgenda,setVerifiedAgenda]=useState(null);
  const [verifyingAgenda,setVerifyingAgenda]=useState(false);
@@ -158,7 +160,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    const intent=previous&&previous.p_task_id===task.id&&previous.p_expected_updated_at===task.updated_at&&previous.p_action===action&&previous.p_note===(note||null)?previous:executionIntent(task,profile.id,action,note);
    setPendingExecution(intent);
    const ok=await runAction(()=>executeTaskTransition(supabase,task,profile.id,action,note,intent),'Estado de tarea actualizado.');
-   if(ok){setPendingExecution(null);setOutcomeNote('');setExecutionId(action==='start'?task.id:null);setCancelIntent(false);}
+   if(ok){setPendingExecution(null);setOutcomeNote('');setExecutionId(action==='start'?task.id:null);setConcentrated(action==='start');setCancelIntent(false);}
  };
  const applyContext=(value)=>{
    if(!['capacity','rest'].includes(value?.kind))return;
@@ -219,7 +221,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    }catch(error){setSlotError(error.message||'No se pudo verificar la franja.');}finally{setCheckingSlot(false);}
  };
  const start=task=>{if(task&&plan?.decision==='accepted'&&acceptedIds.includes(task.id))transition(task,'start');};
- return <section className="today-insight-card" aria-label="Propuesta de enfoque" style={{marginBottom:'1rem'}}>
+ return <section className={'today-insight-card'+(concentrated&&execution?' today-planner-focus-mode':'')} aria-label="Propuesta de enfoque" style={{marginBottom:'1rem'}}>
    <div className="today-insight-heading"><div><span className="insight-kicker">PLANIFICADOR · PROPUESTA</span><h2>Una prioridad, dos siguientes</h2></div></div>
    <p className="muted">Lista orientativa; no reserva tiempo ni modifica compromisos de Agenda.</p>
    {planState==='loading'&&<p className="muted">Consultando decisiones guardadas…</p>}
@@ -228,7 +230,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    {plan&&<p><strong>Última decisión: {decisionLabel[plan.decision]} · revisión {plan.revision}</strong>{plan.decision==='accepted'&&acceptedIds.length>0&&<span> · {acceptedIds.map(id=>tasks.find(t=>t.id===id)?.action||'Tarea ya no disponible').join(' / ')}</span>}</p>}
    {evidence?<p>Agenda hoy: {evidence.commitments} compromisos · {evidence.reservations} reservas · {evidence.protectedBlocks} bloques protegidos. {evidence.occupied?'Hay tiempo ocupado ahora. ':''}{evidence.unresolved?'Existen recurrencias o datos incompletos; disponibilidad sin certificar.':''}</p>:<p className="muted">{agendaError||'Consultando Agenda…'}</p>}
    <button type="button" className="text-button" onClick={()=>openAgenda()}>Revisar y reservar en Agenda →</button>
-   {execution?<section aria-label="Modo de ejecución">
+   {execution?<section aria-label="Modo de ejecución"><button type="button" className="text-button" onClick={()=>setConcentrated(x=>!x)}>{concentrated?'Volver a la vista completa':'Modo concentrado'}</button>
      <h3>En ejecución: {execution.action}</h3>
      <p>{execution.description||'Resultado esperado: realizar la acción indicada.'}</p>
      {execution.status==='in_progress'&&<>
@@ -241,6 +243,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
        {cancelIntent&&<div><p>Cancelar la tarea no cancela sus reservas. Revisa Agenda si corresponde.</p><button type="button" disabled={!online||busy} onClick={()=>transition(execution,'cancel')}>Confirmar cancelación de tarea</button><button type="button" onClick={()=>setCancelIntent(false)}>Conservar tarea</button></div>}
      </>}
    </section>:null}
+   <div hidden={Boolean(concentrated&&execution)}>
    {plan?.decision==='rest'&&!restOverride?<><p>Descanso registrado. No se propondrán nuevas acciones hasta que decidas retomar.</p><button type="button" className="button" onClick={()=>setRestOverride(true)}>Retomar planificación</button></>:proposal.focus?<><p><strong>Prioridad propuesta: {proposal.focus.task.action}</strong></p><p>{proposal.focus.reason.join(' · ')}</p><details><summary>Los seis criterios de esta recomendación</summary><dl>{Object.entries(proposal.focus.criteria||{}).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl></details>
      {proposal.next.length>0&&<ol aria-label="Siguientes propuestas">{proposal.next.map((item,i)=><li key={item.task.id}>{'Siguiente '+(i+1)+': '+item.task.action+' — '+item.reason.join(' · ')}</li>)}</ol>}
      <button type="button" className="button" disabled={!canSave} onClick={()=>save('accepted')}>Guardar plan propuesto</button>
@@ -256,7 +259,8 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
      {voiceStatus&&<p role="status">{voiceStatus}</p>}
      {interpretation&&<div role="status"><strong>{interpretation.kind==='authorization'?'Necesita autorización':interpretation.kind==='clarify'?'Necesita aclaración':'Propuesta interpretada'}</strong><p>{interpretation.message}</p>{['capacity','rest'].includes(interpretation.kind)&&<button type="button" className="button" onClick={applyInterpretation}>Aplicar a la propuesta</button>}{interpretation.kind==='authorization'&&<button type="button" className="text-button" onClick={()=>openAgenda()}>Revisar compromiso</button>}</div>}
      {undoChange&&<div><p>Se reorganizaron únicamente las sugerencias flexibles. Ninguna reserva o tarea fue modificada.</p><button type="button" className="text-button" onClick={revertContext}>Deshacer reorganización</button></div>}
-     {pattern&&<div><p>{pattern.message} · {pattern.minutes} min.</p><button type="button" className="text-button" onClick={()=>{setCapacity(pattern.minutes);setDraft(String(pattern.minutes));}}>Usar esta estimación hoy</button></div>}
+     {settings?.preferred_capacity_minutes!=null&&<div><p>Preferencia confirmada: {settings.preferred_capacity_minutes} minutos. No equivale a disponibilidad real de hoy.</p><button type="button" className="text-button" onClick={()=>{setCapacity(settings.preferred_capacity_minutes);setDraft(String(settings.preferred_capacity_minutes));}}>Aplicar preferencia hoy</button><button type="button" className="text-button" disabled={busy||!online} onClick={()=>runAction(()=>clearCapacityPreference(supabase,profile.id),'Preferencia restablecida.')}>Restablecer preferencia</button></div>}
+     {pattern&&settings?.dismissed_capacity_minutes!==pattern.minutes&&settings?.preferred_capacity_minutes!==pattern.minutes&&<div><p>{pattern.message} · {pattern.minutes} min.</p><button type="button" className="text-button" onClick={()=>{setCapacity(pattern.minutes);setDraft(String(pattern.minutes));}}>Usar esta estimación hoy</button><button type="button" className="text-button" disabled={busy||!online||!settings} onClick={()=>runAction(()=>saveCapacityPreference(supabase,profile.id,pattern.minutes,true),'Preferencia confirmada.')}>Confirmar como preferencia</button><button type="button" className="text-button" disabled={busy||!online||!settings} onClick={()=>runAction(()=>saveCapacityPreference(supabase,profile.id,pattern.minutes,false),'Hipótesis descartada.')}>Descartar hipótesis</button></div>}
      <form onSubmit={event=>{event.preventDefault();if(validDraft){setCapacity(draft===''?null:Number(draft));setExcludedIds([]);}}}>
        <label>Minutos que puedes dedicar (opcional) <input type="number" min="0" max="1440" step="1" value={draft} onChange={event=>setDraft(event.target.value)}/></label>
        <button type="submit" className="button" disabled={!validDraft}>Recalcular propuesta</button>
@@ -276,5 +280,6 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    <details><summary>Resumen del día</summary><p>Completadas hoy: {summary.completed}. Estado actual: {summary.partialOpen} con avance parcial, {summary.blocked} bloqueadas, {summary.pending} pendientes.</p><p className="muted">Las cifras de pendientes son el estado actual. Cerrar no cancela tareas ni bloquea la aplicación.</p>{journalReady?<><p>Resultados registrados en el planificador hoy: {todayJournal.filter(x=>x.action==='complete').length} completos, {todayJournal.filter(x=>x.action==='partial').length} parciales, {todayJournal.filter(x=>x.action==='block').length} bloqueos.</p><ul>{todayJournal.filter(x=>!['start','pause'].includes(x.action)).slice(0,10).map(x=><li key={x.id}>{tasks.find(t=>t.id===x.task_id)?.action||'Tarea'} · {x.action}{x.note?' · '+x.note:''}</li>)}</ul></>:<p className="muted">Historial de ejecución no verificado.</p>}<button type="button" className="button" disabled={!canSave} onClick={()=>save('closed')}>Terminé por hoy</button><PlannerSummaryPanel profile={profile} refreshKey={refreshKey} busy={busy} runAction={runAction} settings={settings} onSettings={setSettings}/></details>
    <button type="button" className="text-button" disabled={!canSave} onClick={()=>save('rest')}>Registrar descanso</button>
    <details><summary>Cómo se ha calculado</summary><ul>{proposal.limitations.map(text=><li key={text}>{text}</li>)}</ul></details>
+   </div>
  </section>;
 }

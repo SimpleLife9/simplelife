@@ -22,13 +22,13 @@ export function PlannerSummaryPanel({profile,refreshKey,busy,runAction,settings,
  const save=async(event)=>{
    event.preventDefault();if(!ready||busy)return;
    const ok=await runAction(()=>savePlannerSettings(supabase,profile.id,{closeTime:closeTime||null,autoReplan}),'Preferencias del planificador guardadas.');
-   if(ok)onSettings?.({owner_user_id:profile.id,close_time:closeTime||null,auto_replan:autoReplan});
+   if(ok)onSettings?.({...settings,owner_user_id:profile.id,close_time:closeTime||null,auto_replan:autoReplan});
  };
  return <div className="planner-summary-settings">
    {error&&<p className="form-error">{error}</p>}
    <button type="button" className="text-button" onClick={()=>setReload(n=>n+1)}>Actualizar historial diario</button>
    {summaries.length>0&&<><label>Resumen guardado <select value={selectedDate} onChange={e=>setSelectedDate(e.target.value)}>{summaries.map(row=><option key={row.plan_date} value={row.plan_date}>{row.plan_date}</option>)}</select></label>
-   {selected&&<article aria-label="Resumen diario guardado"><p><strong>{selected.plan_date} · {selected.manually_closed?'Cierre voluntario':'Preparación automática'}</strong></p><p>{selected.completed_tasks} tareas completadas · {selected.partial_results} avances parciales · {selected.blocked_results} impedimentos · {selected.cancelled_results} cancelaciones.</p><p>{selected.pending_tasks} tareas abiertas al registrar el resumen · {selected.finished_events} eventos únicos marcados finalizados.</p><small>Registro: {new Date(selected.prepared_at).toLocaleString('es',{timeZone:selected.time_zone})} ({selected.time_zone}). El estado de una ocurrencia recurrente no se interpreta como asistencia.</small></article>}</>}
+   {selected&&<article aria-label="Resumen diario guardado"><p><strong>{selected.plan_date} · {selected.manually_closed?'Cierre voluntario':'Preparación automática'}</strong></p><p>{selected.completed_tasks} tareas completadas · {selected.partial_results} avances parciales · {selected.blocked_results} impedimentos · {selected.cancelled_results} cancelaciones.</p><p>{selected.pending_tasks} tareas abiertas al registrar el resumen · {selected.finished_events} eventos u ocurrencias marcados finalizados.</p><small>Registro: {new Date(selected.prepared_at).toLocaleString('es',{timeZone:selected.time_zone})} ({selected.time_zone}). El resultado registrado no se interpreta como asistencia efectiva.</small></article>}</>}
    {ready&&!summaries.length&&<p className="muted">Aún no hay resúmenes guardados. El resumen automático se prepara en el servidor cuando configuras una hora.</p>}
    <form onSubmit={save}>
      <label>Hora aproximada del resumen automático <input type="time" value={closeTime} onChange={e=>setCloseTime(e.target.value)} disabled={!ready||busy}/></label>

@@ -22,7 +22,7 @@ export function AppPages({
   const [agendaDraft,setAgendaDraft]=useState(null);
   const [searchTarget,setSearchTarget]=useState(null);
   const openSearchResult=row=>{
-    const page=['area','goal','subgoal'].includes(row.kind)?'goals':row.kind==='project'?'projects':'more';
+    const page=['area','goal','subgoal'].includes(row.kind)?'goals':['project','milestone'].includes(row.kind)?'projects':'more';
     const section=row.kind==='task'?'tasks':row.kind==='note'?'notes':['list','list_item'].includes(row.kind)?'lists':null;
     setSearchTarget({ownerId:profile.id,page,section,row});if(section)setMorePage(section);setActivePage(page);
   };

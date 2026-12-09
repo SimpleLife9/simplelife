@@ -18,12 +18,13 @@ export function interpretDayChange(input){
  return {kind:'clarify',message:'¿Cuántos minutos puedes dedicar ahora, o qué tarea quieres priorizar? No he cambiado nada.'};
 }
 export function suggestCapacityPattern(decisions){
- const latest=new Map();
+ const latest=new Map(),accepted=new Map();
  for(const row of decisions||[]){
    if(!row||!row.plan_date||!Number.isInteger(row.revision))continue;
    if(!latest.has(row.plan_date)||latest.get(row.plan_date).revision<row.revision)latest.set(row.plan_date,row);
+   if(row.decision==='accepted'&&(!accepted.has(row.plan_date)||accepted.get(row.plan_date).revision<row.revision))accepted.set(row.plan_date,row);
  }
- const observed=[...latest.values()].filter(row=>row.decision==='accepted'&&Number.isInteger(row.capacity_minutes)&&row.capacity_minutes>0).sort((a,b)=>b.plan_date.localeCompare(a.plan_date)).slice(0,7);
+ const observed=[...accepted.values()].filter(row=>latest.get(row.plan_date)?.decision!=='rejected'&&Number.isInteger(row.capacity_minutes)&&row.capacity_minutes>0).sort((a,b)=>b.plan_date.localeCompare(a.plan_date)).slice(0,7);
  if(observed.length<5)return null;
  const minutes=observed.map(x=>x.capacity_minutes).sort((a,b)=>a-b);
  const median=minutes[Math.floor(minutes.length/2)];
