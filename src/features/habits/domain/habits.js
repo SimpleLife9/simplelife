@@ -33,3 +33,13 @@ export function habitStats(calendar){
  return {...counts,observed,rate:eligible?counts.done/eligible:null,coverage:eligible?observed/eligible:null,streak,uncertain};
 }
 export function habitToday(habit,now=new Date()){return dateKeyInTimeZone(now,habit.time_zone);}
+
+export function habitPattern(calendar){
+ // Exclude current day and unrecorded/exception days: missing evidence is not failure.
+ const observed=calendar.slice(0,-1).filter(x=>x.scheduled&&['done','partial','missed'].includes(x.state));
+ if(observed.length<6)return null;
+ const difficult=observed.filter(x=>x.state==='missed'||x.state==='partial'||Number(x.entry?.difficulty)>=4);
+ const recent=observed.slice(-6);
+ if(difficult.length<3||recent.filter(x=>difficult.includes(x)).length<3||difficult.length/observed.length<0.4)return null;
+ return {observed:observed.length,difficult:difficult.length,message:'Hay varias realizaciones parciales, dificultades o incumplimientos registrados. ¿Hay un horario, una frecuencia o un obstáculo que quieras revisar?'};
+}
