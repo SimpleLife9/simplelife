@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {executionPatch,executeTaskTransition} from './planner-execution.js';
-const task={id:'t',status:'todo',updated_at:'2026-12-09T10:00:00Z'};
+import {executionPatch,executionIntent,executeTaskTransition} from './planner-execution.js';
+const task={id:'t',owner_user_id:'owner',status:'todo',updated_at:'2026-12-09T10:00:00Z'};
 test('execution outcomes preserve domain status separation',()=>{
  assert.equal(executionPatch(task,'start').status,'in_progress');
  const active={...task,status:'in_progress'};
@@ -13,11 +13,14 @@ test('execution outcomes preserve domain status separation',()=>{
  assert.throws(()=>executionPatch({...task,status:'completed'},'start'));
  assert.throws(()=>executionPatch({...task,archived_at:'yes'},'start'));
 });
-test('write requires owner, original version and exactly one returned row',async()=>{
- const calls=[];
- const q={update(v){calls.push(['update',v]);return q;},eq(...v){calls.push(v);return q;},is(...v){calls.push(v);return q;},select(){return Promise.resolve({data:[]});}};
- await assert.rejects(executeTaskTransition({from:()=>q},task,'owner','start'),/cambió/);
- assert.ok(calls.some(x=>x[0]==='owner_user_id'&&x[1]==='owner'));
- assert.ok(calls.some(x=>x[0]==='updated_at'&&x[1]===task.updated_at));
- await assert.rejects(executeTaskTransition({from:()=>q},{...task,updated_at:null},'owner','start'),/versión/);
+test('execution RPC sends owner-validated intent and verifies receipt',async()=>{
+ const intent=executionIntent(task,'owner','start',null,'receipt');
+ let sent;
+ const client={rpc:async(name,args)=>{sent={name,args};return {data:'receipt'};}};
+ assert.equal(await executeTaskTransition(client,task,'owner','start',null,intent),'receipt');
+ assert.equal(sent.name,'record_planner_execution');
+ assert.equal(sent.args.p_expected_updated_at,task.updated_at);
+ await assert.rejects(executeTaskTransition({rpc:async()=>({error:{code:'40001'}})},task,'owner','start',null,intent),/cambió/);
+ assert.throws(()=>executionIntent({...task,updated_at:null},'owner','start'),/versión/);
+ assert.throws(()=>executionIntent(task,'another','start'));
 });
