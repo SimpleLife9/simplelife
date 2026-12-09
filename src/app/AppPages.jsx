@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {HabitsPage} from '../features/habits/HabitsPage.jsx';
 import {PersonalSearchPage} from '../features/life/PersonalSearchPage.jsx';
 import { TodayPage } from '../features/today/TodayPage.jsx';
 import { AgendaPage } from '../features/agenda/AgendaPage.jsx';
@@ -38,6 +39,7 @@ export function AppPages({
       {activePage === 'projects' && <ProjectsPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} />}
       {activePage === 'more' && morePage === 'tasks' && <TasksPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
       {activePage === 'more' && morePage === 'notes' && <NotesPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
+      {activePage === 'more' && morePage === 'habits' && <HabitsPage key={profile.id} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy}/>}
       {activePage === 'more' && morePage === 'search' && <PersonalSearchPage key={profile.id} profile={profile} onOpen={openSearchResult}/>}
       {activePage === 'more' && morePage === 'lists' && <ListsPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} />}
     </>

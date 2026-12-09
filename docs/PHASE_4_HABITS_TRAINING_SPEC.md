@@ -1,0 +1,8 @@
+# SL-04 — Habits, health and training
+Baseline: SL-03 closed, main e2f912d3958a0d459efa4c95b4ac3f8717eb1ea5. Sources: Notion master Anexo 1 gym, Anexo 40, 42, 44, 51–58, 142.
+## Design
+Independent habit identity, planned weekdays (ISO Monday=1), explicit outcome done/partial/missed/exception/not scheduled, no automatic failure from missing data. Optional quantity/duration, time, reminder preference, difficulty, area, goals. Store historical definitions and correction revisions. Initial implementation one daily observation per habit, corrected by append only; this is a provisional granularity, not a replacement for training sessions. No task duplicates or automatic goal completion.
+Training: exercise catalog, reusable routine, muscle groups, sessions, exercise instances, ordered sets, reps and load per set, notes, explicit unit normalization, record actual changes; bodyweight/unknown load not treated as zero external load; history and volume/records comparable only for matching units and exercise. Link gym habit evidence without generating duplicate attendance records. No diagnosis or prescription.
+Privacy: RLS on all tables, minimum grants, no anonymous access, no external health integration, no production change. No private data in plaintext offline storage. Notifications delivery belongs to SL-09. User choice for inference and protected time.
+## First slice
+Habit CRUD lifecycle (retire, never delete history), snapshots and corrected daily observations, 7/30 day factual counts and streaks, navigation, SQL and domain tests. DEV migration 20261209222222 tested transactionally before applying. Pending exact CI and browser tests, goal relations, Today/Agenda integration, pattern feedback, full training module and final acceptance. Status OPEN.
