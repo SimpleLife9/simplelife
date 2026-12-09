@@ -23,6 +23,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
  const [executionId,setExecutionId]=useState(null);
  const [cancelIntent,setCancelIntent]=useState(false);
  const [manualFocus,setManualFocus]=useState('');
+ const [retry,setRetry]=useState(0);
  const day=zone?dateKeyInTimeZone(new Date(now),zone):today;
  useEffect(()=>{
    const change=()=>setOnline(globalThis.navigator?.onLine!==false);
@@ -43,7 +44,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
      }catch{if(alive)setPlanState('error');}
    })();
    return()=>{alive=false;};
- },[profile?.id,online]);
+ },[profile?.id,online,retry]);
  useEffect(()=>{
    let alive=true;setPlan(null);setPlanState('loading');
    if(!zone||!online)return;
@@ -51,7 +52,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
       if(!alive)return;setPlan(row);setPlanState('ready');
    }).catch(()=>{if(alive)setPlanState('error');});
    return()=>{alive=false;};
- },[profile?.id,zone,day,online,refreshKey]);
+ },[profile?.id,zone,day,online,refreshKey,retry]);
  useEffect(()=>{
    let alive=true;setAgenda(null);setAgendaError('');
    if(!zone||!online)return;
@@ -59,12 +60,13 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    (async()=>{
      try{
        const results=await Promise.all(tables.map(table=>supabase.from(table).select('*').eq('owner_user_id',profile.id).limit(1000)));
-       if(results.some(x=>x.error))throw new Error('No se pudo consultar Agenda.');
+       if(results.some(x=>x.error||!Array.isArray(x.data)))throw new Error('No se pudo consultar Agenda.');
        if(alive)setAgenda({events:results[0].data||[],occurrences:results[1].data||[],schedules:results[2].data||[],blocks:results[3].data||[],incomplete:results.some(x=>(x.data||[]).length>=1000)});
      }catch{if(alive)setAgendaError('Agenda no verificada.');}
    })();
    return()=>{alive=false;};
- },[profile?.id,zone,day,online,refreshKey]);
+ },[profile?.id,zone,day,online,refreshKey,retry]);
+ useEffect(()=>{setCapacity(null);setDraft('');setManualFocus('');setExcludedIds([]);setExecutionId(null);setCancelIntent(false);},[day]);
  const excluded=useMemo(()=>[...excludedIds,...(plan?.decision==='rejected'&&plan.focus_task_id?[plan.focus_task_id]:[])],[excludedIds,plan]);
  const proposal=useMemo(()=>{
    const base=proposeFocus({tasks,goals,subgoals,contributionRelations,today:day,capacityMinutes:capacity,excludedIds:excluded.filter(id=>id!==manualFocus)});
@@ -96,12 +98,12 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    const ok=await runAction(()=>executeTaskTransition(supabase,task,profile.id,action),'Estado de tarea actualizado.');
    if(ok){setExecutionId(action==='start'?task.id:null);setCancelIntent(false);}
  };
- const start=()=>{if(proposal.focus&&plan?.decision==='accepted'&&acceptedIds.includes(proposal.focus.task.id))transition(proposal.focus.task,'start');};
+ const start=task=>{if(task&&plan?.decision==='accepted'&&acceptedIds.includes(task.id))transition(task,'start');};
  return <section className="today-insight-card" aria-label="Propuesta de enfoque" style={{marginBottom:'1rem'}}>
    <div className="today-insight-heading"><div><span className="insight-kicker">PLANIFICADOR · PROPUESTA</span><h2>Una prioridad, dos siguientes</h2></div></div>
    <p className="muted">Lista orientativa; no reserva tiempo ni modifica compromisos de Agenda.</p>
    {planState==='loading'&&<p className="muted">Consultando decisiones guardadas…</p>}
-   {planState==='error'&&<p className="form-error">No se pudo verificar el plan guardado. Las decisiones persistentes están desactivadas.</p>}
+   {planState==='error'&&<div><p className="form-error">No se pudo verificar el plan guardado. Las decisiones persistentes están desactivadas.</p><button type="button" className="text-button" disabled={!online||busy} onClick={()=>setRetry(n=>n+1)}>Volver a consultar el plan</button></div>}
    {!online&&<p className="muted">Sin conexión: las decisiones no se guardan.</p>}
    {plan&&<p><strong>Última decisión: {decisionLabel[plan.decision]} · revisión {plan.revision}</strong>{plan.decision==='accepted'&&acceptedIds.length>0&&<span> · {acceptedIds.map(id=>tasks.find(t=>t.id===id)?.action||'Tarea ya no disponible').join(' / ')}</span>}</p>}
    {evidence?<p>Agenda hoy: {evidence.commitments} compromisos · {evidence.reservations} reservas · {evidence.protectedBlocks} bloques únicos. {evidence.occupied?'Hay tiempo ocupado ahora. ':''}{evidence.unresolved?'Existen recurrencias o datos incompletos; disponibilidad sin certificar.':''}</p>:<p className="muted">{agendaError||'Consultando Agenda…'}</p>}
@@ -123,7 +125,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
      <button type="button" className="button" disabled={!canSave} onClick={()=>save('accepted')}>Guardar plan propuesto</button>
      <button type="button" className="text-button" disabled={!canSave} onClick={()=>save('rejected')}>Rechazar propuesta</button>
      <button type="button" className="text-button" onClick={()=>{setManualFocus('');setExcludedIds(ids=>[...ids,proposal.focus.task.id]);}}>Proponer otra acción</button>
-     {!execution&&proposal.focus.task.status==='todo'&&plan?.decision==='accepted'&&acceptedIds.includes(proposal.focus.task.id)&&<button type="button" className="button" disabled={!canSave} onClick={start}>Iniciar prioridad guardada</button>}
+     {!execution&&plan?.decision==='accepted'&&acceptedIds.map(id=>tasks.find(t=>t.id===id)).filter(t=>liveTask(t)&&t.status==='todo').map((task,i)=><button type="button" className="button" key={task.id} disabled={!canSave||!task.updated_at} onClick={()=>start(task)}>{i===0?'Iniciar tarea del plan: ':'Elegir tarea del plan: '}{task.action}</button>)}
    </>:<p>No hay una tarea elegible con el contexto indicado.</p>}
    <details><summary>Editar propuesta / Mi día cambió</summary>
      <form onSubmit={event=>{event.preventDefault();if(validDraft){setCapacity(draft===''?null:Number(draft));setExcludedIds([]);}}}>
