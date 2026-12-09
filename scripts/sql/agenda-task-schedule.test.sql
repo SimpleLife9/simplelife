@@ -619,18 +619,15 @@ BEGIN
     RAISE EXCEPTION 'One Task may have multiple schedules; expected 3, got %', v_schedule_count;
   END IF;
 
-  SELECT status INTO v_task_status
-  FROM public.task
-  WHERE id = '019a0000-0000-7000-8000-000000000011';
-  IF v_task_status <> 'todo' THEN
-    RAISE EXCEPTION 'TaskSchedule transitions must not change Task execution status';
-  END IF;
+
 
 END;
 $test$;
 
 RESET ROLE;
-
+DO $check$ BEGIN
+IF (SELECT status FROM public.task WHERE id='019a0000-0000-7000-8000-000000000011') IS DISTINCT FROM 'todo' THEN RAISE EXCEPTION 'Task status changed'; END IF;
+END $check$;
 -- The composite foreign key rejects cross-owner reservations even for a trusted writer.
 SET LOCAL ROLE service_role;
 DO $test$
