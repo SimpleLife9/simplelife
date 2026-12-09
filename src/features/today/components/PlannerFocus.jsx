@@ -7,7 +7,7 @@ import {agendaDayEvidence,summarizeDay,suggestNextSlot} from '../domain/planner-
 import {loadDailyPlan,dailyPlanIntent,appendDailyPlan} from '../services/daily-plan.js';
 import {interpretDayChange,suggestCapacityPattern} from '../domain/planner-context.js';
 import {transcribeLocalVoiceFile} from '../../inbox/domain/local-voice-transcription.js';
-import {executeTaskTransition} from '../services/planner-execution.js';
+import {executionIntent,executeTaskTransition} from '../services/planner-execution.js';
 
 const decisionLabel={accepted:'Aceptado',rejected:'Rechazado',rest:'Descanso',closed:'Cerrado'};
 const liveTask=t=>t&&!t.archived_at&&!t.deleted_at&&['todo','in_progress'].includes(t.status);
@@ -35,6 +35,10 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
  const [transcribing,setTranscribing]=useState(false);
  const [voiceStatus,setVoiceStatus]=useState('');
  const [pattern,setPattern]=useState(null);
+ const [journal,setJournal]=useState([]);
+ const [journalReady,setJournalReady]=useState(false);
+ const [outcomeNote,setOutcomeNote]=useState('');
+ const [pendingExecution,setPendingExecution]=useState(null);
  const day=zone?dateKeyInTimeZone(new Date(now),zone):today;
  useEffect(()=>{
    const change=()=>setOnline(globalThis.navigator?.onLine!==false);
@@ -89,6 +93,17 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    })();
    return()=>{alive=false;};
  },[profile?.id,zone,day,online,refreshKey]);
+ useEffect(()=>{
+   let alive=true;setJournal([]);setJournalReady(false);
+   if(!zone||!online)return;
+   (async()=>{
+     try{
+       const {data,error}=await supabase.from('planner_execution_event').select('id,task_id,action,note,occurred_at').eq('owner_user_id',profile.id).gte('occurred_at',new Date(now-48*3600000).toISOString()).order('occurred_at',{ascending:false}).limit(1000);
+       if(!error&&Array.isArray(data)&&data.length<1000&&alive){setJournal(data);setJournalReady(true);}
+     }catch{/* report no verified journal */}
+   })();
+   return()=>{alive=false;};
+ },[profile?.id,zone,day,online,refreshKey]);
  const excluded=useMemo(()=>[...excludedIds,...(plan?.decision==='rejected'&&plan.focus_task_id?[plan.focus_task_id]:[])],[excludedIds,plan]);
  const proposal=useMemo(()=>{
    const base=proposeFocus({tasks,goals,subgoals,contributionRelations,today:day,capacityMinutes:capacity,excludedIds:excluded.filter(id=>id!==manualFocus)});
@@ -105,6 +120,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
  const slot=useMemo(()=>agenda&&zone&&windowDraft&&proposal.focus?suggestNextSlot({...agenda,day,zone,now,windowMinutes:Number(windowDraft),durationMinutes:proposal.focus.minutes}):null,[agenda,zone,day,now,windowDraft,proposal.focus]);
  const summary=useMemo(()=>summarizeDay(tasks,day,zone||'America/Havana'),[tasks,day,zone]);
  const execution=tasks.find(t=>t.id===executionId&&liveTask(t))||tasks.find(t=>t.status==='in_progress'&&liveTask(t));
+ const todayJournal=journal.filter(row=>dateKeyInTimeZone(new Date(row.occurred_at),zone||'America/Havana')===day);
  const validDraft=draft===''||(/^\d+$/.test(draft)&&Number(draft)<=1440);
  const canSave=online&&planState==='ready'&&!busy;
  const acceptedIds=[plan?.focus_task_id,plan?.next_task_id,plan?.later_task_id].filter(Boolean);
@@ -118,8 +134,12 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
  };
  const transition=async(task,action)=>{
    if(!online||busy||!task?.updated_at)return;
-   const ok=await runAction(()=>executeTaskTransition(supabase,task,profile.id,action),'Estado de tarea actualizado.');
-   if(ok){setExecutionId(action==='start'?task.id:null);setCancelIntent(false);}
+   const note=['partial','block','cancel','complete'].includes(action)?outcomeNote.trim():null;
+   const previous=pendingExecution;
+   const intent=previous&&previous.p_task_id===task.id&&previous.p_expected_updated_at===task.updated_at&&previous.p_action===action&&previous.p_note===(note||null)?previous:executionIntent(task,profile.id,action,note);
+   setPendingExecution(intent);
+   const ok=await runAction(()=>executeTaskTransition(supabase,task,profile.id,action,note,intent),'Estado de tarea actualizado.');
+   if(ok){setPendingExecution(null);setOutcomeNote('');setExecutionId(action==='start'?task.id:null);setCancelIntent(false);}
  };
  const interpret=()=>setInterpretation(interpretDayChange(changeText));
  const applyInterpretation=()=>{
@@ -161,6 +181,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
      <h3>En ejecución: {execution.action}</h3>
      <p>{execution.description||'Resultado esperado: realizar la acción indicada.'}</p>
      {execution.status==='in_progress'&&<>
+       <label>Resultado o impedimento (opcional) <textarea rows={2} maxLength={1000} value={outcomeNote} onChange={event=>setOutcomeNote(event.target.value)}/></label>
        <button type="button" className="button" disabled={!online||busy} onClick={()=>transition(execution,'pause')}>Pausar ejecución</button>
        <button type="button" className="button" disabled={!online||busy} onClick={()=>transition(execution,'complete')}>Registrar resultado completo</button>
        <button type="button" className="text-button" disabled={!online||busy} onClick={()=>transition(execution,'partial')}>Avancé, pero no terminé</button>
@@ -198,7 +219,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
      {slot?<><p>Franja candidata: {formatInstantInTimeZone(slot.startsAt,zone).slice(11,16)} – {formatInstantInTimeZone(slot.endsAt,zone).slice(11,16)} ({zone}). No se ha creado una reserva.</p><button type="button" className="button" disabled={!online||busy||checkingSlot} onClick={verifySlot}>{checkingSlot?'Verificando horario…':'Revisar franja en Agenda'}</button></>:<p className="muted">No hay una franja verificable con los datos actuales. Si hay recurrencias o bloques semanales, revisa Agenda directamente.</p>}
      {slotError&&<p className="form-error">{slotError}</p>}
    </details>
-   <details><summary>Resumen del día</summary><p>Completadas hoy: {summary.completed}. Estado actual: {summary.partialOpen} con avance parcial, {summary.blocked} bloqueadas, {summary.pending} pendientes.</p><p className="muted">Los avances parciales y bloqueos son el estado actual, no un historial diario. Cerrar no cancela tareas ni bloquea la aplicación.</p><button type="button" className="button" disabled={!canSave} onClick={()=>save('closed')}>Terminé por hoy</button></details>
+   <details><summary>Resumen del día</summary><p>Completadas hoy: {summary.completed}. Estado actual: {summary.partialOpen} con avance parcial, {summary.blocked} bloqueadas, {summary.pending} pendientes.</p><p className="muted">Las cifras de pendientes son el estado actual. Cerrar no cancela tareas ni bloquea la aplicación.</p>{journalReady?<><p>Resultados registrados en el planificador hoy: {todayJournal.filter(x=>x.action==='complete').length} completos, {todayJournal.filter(x=>x.action==='partial').length} parciales, {todayJournal.filter(x=>x.action==='block').length} bloqueos.</p><ul>{todayJournal.filter(x=>!['start','pause'].includes(x.action)).slice(0,10).map(x=><li key={x.id}>{tasks.find(t=>t.id===x.task_id)?.action||'Tarea'} · {x.action}{x.note?' · '+x.note:''}</li>)}</ul></>:<p className="muted">Historial de ejecución no verificado.</p>}<button type="button" className="button" disabled={!canSave} onClick={()=>save('closed')}>Terminé por hoy</button></details>
    <button type="button" className="text-button" disabled={!canSave} onClick={()=>save('rest')}>Registrar descanso</button>
    <details><summary>Cómo se ha calculado</summary><ul>{proposal.limitations.map(text=><li key={text}>{text}</li>)}</ul></details>
  </section>;
