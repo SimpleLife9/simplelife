@@ -10,7 +10,7 @@ import { Field } from '../../shared/components/Field.jsx';
 import { TextAreaField } from '../../shared/components/TextAreaField.jsx';
 import { StatusTag } from '../../shared/components/StatusTag.jsx';
 
-export function TasksPage({ profile, refreshKey, runAction, busy }) {
+export function TasksPage({ profile, refreshKey, runAction, busy, initialRecord }) {
   const { rows: tasks, loading, localError } = useRows('task', profile, refreshKey, (query) => query.is('deleted_at', null).order('priority', { ascending: true }).order('created_at', { ascending: false }));
   const { rows: projects } = useRows('project', profile, refreshKey, (query) => query.is('deleted_at', null).order('name'));
   const { rows: taskProjectLinks } = useRows('task_project_link', profile, refreshKey);
@@ -29,9 +29,9 @@ export function TasksPage({ profile, refreshKey, runAction, busy }) {
   const [editPriority, setEditPriority] = useState('3');
   const [editDueDate, setEditDueDate] = useState('');
   const [editEstimatedDuration, setEditEstimatedDuration] = useState('');
-  const [taskSearch, setTaskSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('open');
-  const [archiveFilter, setArchiveFilter] = useState('active');
+  const [taskSearch, setTaskSearch] = useState(initialRecord?.kind==='list_item'?initialRecord.detail:initialRecord?.title||'');
+  const [statusFilter, setStatusFilter] = useState(initialRecord?'all':'open');
+  const [archiveFilter, setArchiveFilter] = useState(initialRecord?'all':'active');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [dateFilter, setDateFilter] = useState('all');
   const [taskSort, setTaskSort] = useState('priority');

@@ -11,14 +11,14 @@ function isArchived(note) {
   return Boolean(note.archived_at) || note.status === 'archived';
 }
 
-export function NotesPage({ profile, refreshKey, runAction, busy }) {
+export function NotesPage({ profile, refreshKey, runAction, busy, initialRecord }) {
   const { rows, loading, localError } = useRows('note_idea', profile, refreshKey, (query) => query.is('deleted_at', null).order('created_at', { ascending: false }));
   const [kind, setKind] = useState('note');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState(initialRecord?.kind==='list_item'?initialRecord.detail:initialRecord?.title||'');
   const [kindFilter, setKindFilter] = useState('all');
-  const [archiveFilter, setArchiveFilter] = useState('active');
+  const [archiveFilter, setArchiveFilter] = useState(initialRecord?'all':'active');
   const [showNewNote, setShowNewNote] = useState(false);
   const [editingNote, setEditingNote] = useState(null);
   const [editKind, setEditKind] = useState('note');

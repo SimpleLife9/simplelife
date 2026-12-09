@@ -18,7 +18,7 @@ export function getPageTitle(activePage, morePage) {
         ? 'Objetivos'
         : activePage === 'projects'
           ? 'Proyectos'
-          : morePage === 'tasks' ? 'Tareas' : morePage === 'notes' ? 'Notas e ideas' : 'Listas';
+          : morePage === 'tasks' ? 'Tareas' : morePage === 'notes' ? 'Notas e ideas' : morePage === 'search' ? 'Buscar' : 'Listas';
 }
 
 export function getPageDescription(activePage, morePage) {
@@ -27,6 +27,7 @@ export function getPageDescription(activePage, morePage) {
   if (activePage === 'goals') return 'Conecta lo que quieres con la vida que estás construyendo.';
   if (activePage === 'projects') return 'Resultados concretos, organizados en proyectos.';
   if (morePage === 'tasks') return 'Acciones claras, con prioridad y contexto.';
+  if (morePage === 'search') return 'Encuentra registros de tu espacio personal.';
   if (morePage === 'notes') return 'Un lugar para conservar ideas y pensamientos.';
   return 'Elementos sencillos que puedes organizar y compartir más adelante.';
 }

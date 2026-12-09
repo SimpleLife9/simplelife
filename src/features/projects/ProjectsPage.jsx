@@ -10,7 +10,7 @@ import { TextAreaField } from '../../shared/components/TextAreaField.jsx';
 import { StatusTag } from '../../shared/components/StatusTag.jsx';
 import { ProjectStatusTag } from '../../shared/components/ProjectStatusTag.jsx';
 
-export function ProjectsPage({ profile, refreshKey, runAction, busy, setActivePage, setMorePage }) {
+export function ProjectsPage({ profile, refreshKey, runAction, busy, setActivePage, setMorePage, initialRecord }) {
   const { rows: projects, loading, localError } = useRows('project', profile, refreshKey, (query) => query.is('deleted_at', null).order('created_at', { ascending: false }));
   const { rows: links } = useRows('task_project_link', profile, refreshKey);
   const { rows: tasks } = useRows('task', profile, refreshKey, (query) => query.is('deleted_at', null));
@@ -21,9 +21,9 @@ export function ProjectsPage({ profile, refreshKey, runAction, busy, setActivePa
   const [purpose, setPurpose] = useState('');
   const [startDate, setStartDate] = useState('');
   const [targetDate, setTargetDate] = useState('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialRecord?.kind==='list_item'?initialRecord.detail:initialRecord?.title||'');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [lifecycleFilter, setLifecycleFilter] = useState('active');
+  const [lifecycleFilter, setLifecycleFilter] = useState(initialRecord?'all':'active');
   const [sortBy, setSortBy] = useState('recent');
   const [editingProject, setEditingProject] = useState(null);
   const [editName, setEditName] = useState('');

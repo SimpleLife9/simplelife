@@ -1,4 +1,6 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {PlannerSummaryPanel} from './PlannerSummaryPanel.jsx';
+import {loadPlannerSettings} from '../services/planner-settings.js';
 import {supabase} from '../../../lib/supabase.js';
 import {formatInstantInTimeZone} from '../../agenda/domain/temporal.js';
 import {dateKeyInTimeZone} from '../../../lib/date-time.js';
@@ -39,6 +41,10 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
  const [journalReady,setJournalReady]=useState(false);
  const [outcomeNote,setOutcomeNote]=useState('');
  const [pendingExecution,setPendingExecution]=useState(null);
+ const [settings,setSettings]=useState(null);
+ const [undoChange,setUndoChange]=useState(null);
+ const [restOverride,setRestOverride]=useState(false);
+ const restoredDay=useRef(null);
  const day=zone?dateKeyInTimeZone(new Date(now),zone):today;
  useEffect(()=>{
    const change=()=>setOnline(globalThis.navigator?.onLine!==false);
@@ -65,6 +71,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    if(!zone||!online)return;
    loadDailyPlan(supabase,profile.id,day).then(row=>{
       if(!alive)return;setPlan(row);setPlanState('ready');
+      if(restoredDay.current!==day){restoredDay.current=day;setCapacity(row?.capacity_minutes??null);setDraft(row?.capacity_minutes==null?'':String(row.capacity_minutes));}
    }).catch(()=>{if(alive)setPlanState('error');});
    return()=>{alive=false;};
  },[profile?.id,zone,day,online,refreshKey,retry]);
@@ -81,7 +88,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    })();
    return()=>{alive=false;};
  },[profile?.id,zone,day,online,refreshKey,retry]);
- useEffect(()=>{setCapacity(null);setDraft('');setManualFocus('');setExcludedIds([]);setExecutionId(null);setCancelIntent(false);setWindowDraft('');setSlotError('');setChangeText('');setInterpretation(null);},[day]);
+ useEffect(()=>{setRestOverride(false);setUndoChange(null);setCapacity(null);setDraft('');setManualFocus('');setExcludedIds([]);setExecutionId(null);setCancelIntent(false);setWindowDraft('');setSlotError('');setChangeText('');setInterpretation(null);},[day]);
  useEffect(()=>{
    let alive=true;setPattern(null);
    if(!online||!zone)return;
@@ -104,6 +111,12 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    })();
    return()=>{alive=false;};
  },[profile?.id,zone,day,online,refreshKey]);
+ useEffect(()=>{
+   let alive=true;setSettings(null);
+   if(!online||!profile?.id)return;
+   loadPlannerSettings(supabase,profile.id).then(value=>{if(alive)setSettings(value);}).catch(()=>{});
+   return()=>{alive=false;};
+ },[profile.id,online,refreshKey]);
  const excluded=useMemo(()=>[...excludedIds,...(plan?.decision==='rejected'&&plan.focus_task_id?[plan.focus_task_id]:[])],[excludedIds,plan]);
  const proposal=useMemo(()=>{
    const base=proposeFocus({tasks,goals,subgoals,contributionRelations,today:day,capacityMinutes:capacity,excludedIds:excluded.filter(id=>id!==manualFocus)});
@@ -141,11 +154,17 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    const ok=await runAction(()=>executeTaskTransition(supabase,task,profile.id,action,note,intent),'Estado de tarea actualizado.');
    if(ok){setPendingExecution(null);setOutcomeNote('');setExecutionId(action==='start'?task.id:null);setCancelIntent(false);}
  };
- const interpret=()=>setInterpretation(interpretDayChange(changeText));
- const applyInterpretation=()=>{
-   if(!['capacity','rest'].includes(interpretation?.kind))return;
-   setCapacity(interpretation.minutes);setDraft(String(interpretation.minutes));setExcludedIds([]);setManualFocus('');
+ const applyContext=(value)=>{
+   if(!['capacity','rest'].includes(value?.kind))return;
+   setUndoChange({capacity,draft,excludedIds,manualFocus});
+   setCapacity(value.minutes);setDraft(String(value.minutes));setExcludedIds([]);setManualFocus('');
  };
+ const interpret=()=>{
+   const value=interpretDayChange(changeText);setInterpretation(value);
+   if(settings?.auto_replan===true&&value.kind==='capacity')applyContext(value);
+ };
+ const applyInterpretation=()=>applyContext(interpretation);
+ const revertContext=()=>{if(undoChange){setCapacity(undoChange.capacity);setDraft(undoChange.draft);setExcludedIds(undoChange.excludedIds);setManualFocus(undoChange.manualFocus);setUndoChange(null);}};
  const transcribe=async(file)=>{
    if(!file||transcribing)return;
    setTranscribing(true);setVoiceStatus('Preparando audio local…');
@@ -190,7 +209,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
        {cancelIntent&&<div><p>Cancelar la tarea no cancela sus reservas. Revisa Agenda si corresponde.</p><button type="button" disabled={!online||busy} onClick={()=>transition(execution,'cancel')}>Confirmar cancelación de tarea</button><button type="button" onClick={()=>setCancelIntent(false)}>Conservar tarea</button></div>}
      </>}
    </section>:null}
-   {proposal.focus?<><p><strong>Prioridad propuesta: {proposal.focus.task.action}</strong></p><p>{proposal.focus.reason.join(' · ')}</p>
+   {plan?.decision==='rest'&&!restOverride?<><p>Descanso registrado. No se propondrán nuevas acciones hasta que decidas retomar.</p><button type="button" className="button" onClick={()=>setRestOverride(true)}>Retomar planificación</button></>:proposal.focus?<><p><strong>Prioridad propuesta: {proposal.focus.task.action}</strong></p><p>{proposal.focus.reason.join(' · ')}</p>
      {proposal.next.length>0&&<ol aria-label="Siguientes propuestas">{proposal.next.map((item,i)=><li key={item.task.id}>{'Siguiente '+(i+1)+': '+item.task.action+' — '+item.reason.join(' · ')}</li>)}</ol>}
      <button type="button" className="button" disabled={!canSave} onClick={()=>save('accepted')}>Guardar plan propuesto</button>
      <button type="button" className="text-button" disabled={!canSave} onClick={()=>save('rejected')}>Rechazar propuesta</button>
@@ -204,6 +223,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
      <small>Whisper procesa el audio en este dispositivo. No se sube el audio ni se guarda automáticamente el texto.</small>
      {voiceStatus&&<p role="status">{voiceStatus}</p>}
      {interpretation&&<div role="status"><strong>{interpretation.kind==='authorization'?'Necesita autorización':interpretation.kind==='clarify'?'Necesita aclaración':'Propuesta interpretada'}</strong><p>{interpretation.message}</p>{['capacity','rest'].includes(interpretation.kind)&&<button type="button" className="button" onClick={applyInterpretation}>Aplicar a la propuesta</button>}{interpretation.kind==='authorization'&&<button type="button" className="text-button" onClick={()=>openAgenda()}>Revisar compromiso</button>}</div>}
+     {undoChange&&<div><p>Se reorganizaron únicamente las sugerencias flexibles. Ninguna reserva o tarea fue modificada.</p><button type="button" className="text-button" onClick={revertContext}>Deshacer reorganización</button></div>}
      {pattern&&<div><p>{pattern.message} · {pattern.minutes} min.</p><button type="button" className="text-button" onClick={()=>{setCapacity(pattern.minutes);setDraft(String(pattern.minutes));}}>Usar esta estimación hoy</button></div>}
      <form onSubmit={event=>{event.preventDefault();if(validDraft){setCapacity(draft===''?null:Number(draft));setExcludedIds([]);}}}>
        <label>Minutos que puedes dedicar (opcional) <input type="number" min="0" max="1440" step="1" value={draft} onChange={event=>setDraft(event.target.value)}/></label>
@@ -219,7 +239,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
      {slot?<><p>Franja candidata: {formatInstantInTimeZone(slot.startsAt,zone).slice(11,16)} – {formatInstantInTimeZone(slot.endsAt,zone).slice(11,16)} ({zone}). No se ha creado una reserva.</p><button type="button" className="button" disabled={!online||busy||checkingSlot} onClick={verifySlot}>{checkingSlot?'Verificando horario…':'Revisar franja en Agenda'}</button></>:<p className="muted">No hay una franja verificable con los datos actuales. Si hay recurrencias o bloques semanales, revisa Agenda directamente.</p>}
      {slotError&&<p className="form-error">{slotError}</p>}
    </details>
-   <details><summary>Resumen del día</summary><p>Completadas hoy: {summary.completed}. Estado actual: {summary.partialOpen} con avance parcial, {summary.blocked} bloqueadas, {summary.pending} pendientes.</p><p className="muted">Las cifras de pendientes son el estado actual. Cerrar no cancela tareas ni bloquea la aplicación.</p>{journalReady?<><p>Resultados registrados en el planificador hoy: {todayJournal.filter(x=>x.action==='complete').length} completos, {todayJournal.filter(x=>x.action==='partial').length} parciales, {todayJournal.filter(x=>x.action==='block').length} bloqueos.</p><ul>{todayJournal.filter(x=>!['start','pause'].includes(x.action)).slice(0,10).map(x=><li key={x.id}>{tasks.find(t=>t.id===x.task_id)?.action||'Tarea'} · {x.action}{x.note?' · '+x.note:''}</li>)}</ul></>:<p className="muted">Historial de ejecución no verificado.</p>}<button type="button" className="button" disabled={!canSave} onClick={()=>save('closed')}>Terminé por hoy</button></details>
+   <details><summary>Resumen del día</summary><p>Completadas hoy: {summary.completed}. Estado actual: {summary.partialOpen} con avance parcial, {summary.blocked} bloqueadas, {summary.pending} pendientes.</p><p className="muted">Las cifras de pendientes son el estado actual. Cerrar no cancela tareas ni bloquea la aplicación.</p>{journalReady?<><p>Resultados registrados en el planificador hoy: {todayJournal.filter(x=>x.action==='complete').length} completos, {todayJournal.filter(x=>x.action==='partial').length} parciales, {todayJournal.filter(x=>x.action==='block').length} bloqueos.</p><ul>{todayJournal.filter(x=>!['start','pause'].includes(x.action)).slice(0,10).map(x=><li key={x.id}>{tasks.find(t=>t.id===x.task_id)?.action||'Tarea'} · {x.action}{x.note?' · '+x.note:''}</li>)}</ul></>:<p className="muted">Historial de ejecución no verificado.</p>}<button type="button" className="button" disabled={!canSave} onClick={()=>save('closed')}>Terminé por hoy</button><PlannerSummaryPanel profile={profile} refreshKey={refreshKey} busy={busy} runAction={runAction} settings={settings} onSettings={setSettings}/></details>
    <button type="button" className="text-button" disabled={!canSave} onClick={()=>save('rest')}>Registrar descanso</button>
    <details><summary>Cómo se ha calculado</summary><ul>{proposal.limitations.map(text=><li key={text}>{text}</li>)}</ul></details>
  </section>;
