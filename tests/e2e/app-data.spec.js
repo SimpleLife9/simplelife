@@ -50,6 +50,10 @@ const preference = {
 };
 
 async function mockSupabaseSession(page, initialData = {}) {
+  const dailyPlanDecisions = [];
+  const executionEvents = [];
+  const milestoneRows=[...(initialData.projectMilestones||[])];
+  let plannerSetting=null;
   const insertedTasks = [];
   const updatedTasks = [];
   const calendarEvents = [...(initialData.calendarEvents || [])];
@@ -348,6 +352,44 @@ async function mockSupabaseSession(page, initialData = {}) {
       Object.assign(row, payload); updatedSubgoals.push({ id: row.id, ...payload });
       await json(200, [{ id: row.id }], { 'content-range': '0-0/*' });
       return;
+    }
+
+    if (url.pathname === '/rest/v1/planner_day_setting' && method === 'GET') {await json(200,plannerSetting?[plannerSetting]:[]);return;}
+    if (url.pathname === '/rest/v1/planner_day_setting' && method === 'PATCH') {if(!plannerSetting){await json(200,[]);return;}Object.assign(plannerSetting,request.postDataJSON());await json(200,[{owner_user_id:profile.id}]);return;}
+    if (url.pathname === '/rest/v1/planner_day_setting' && method === 'POST') {plannerSetting=request.postDataJSON();await json(201,{owner_user_id:profile.id});return;}
+    if (url.pathname === '/rest/v1/planner_day_summary' && method === 'GET') {await json(200,[]);return;}
+    if (url.pathname === '/rest/v1/project_milestone' && method === 'GET') {const projectFilter=url.searchParams.get('project_id');await json(200,milestoneRows.filter(row=>!projectFilter||projectFilter==='eq.'+row.project_id));return;}
+    if (url.pathname === '/rest/v1/project_milestone' && method === 'POST') {const row={...request.postDataJSON(),status:'todo',updated_at:new Date().toISOString()};milestoneRows.push(row);await json(201,[{id:row.id}]);return;}
+    if (url.pathname === '/rest/v1/project_milestone' && method === 'PATCH') {const row=milestoneRows.find(x=>url.searchParams.get('id')==='eq.'+x.id&&url.searchParams.get('updated_at')==='eq.'+x.updated_at);if(!row){await json(200,[]);return;}Object.assign(row,request.postDataJSON(),{updated_at:new Date().toISOString()});await json(200,[{id:row.id}]);return;}
+    if (url.pathname === '/rest/v1/rpc/search_personal_records' && method === 'POST') {const q=request.postDataJSON().p_query.toLowerCase();const found=[...taskRows.filter(x=>!x.deleted_at).map(x=>({kind:'task',record_id:x.id,title:x.action,detail:x.description||'',archived:Boolean(x.archived_at)})),...milestoneRows.map(x=>({kind:'milestone',record_id:x.id,title:x.title,detail:x.description||'',parent_id:x.project_id,archived:false}))].filter(x=>x.title.toLowerCase().includes(q));await json(200,found);return;}
+    if (url.pathname === '/rest/v1/planner_execution_event' && method === 'GET') {
+      await json(200,executionEvents.filter(row=>row.owner_user_id===profile.id));return;
+    }
+    if (url.pathname === '/rest/v1/rpc/record_planner_execution' && method === 'POST') {
+      const payload=request.postDataJSON();
+      const task=taskRows.find(row=>row.id===payload.p_task_id&&row.owner_user_id===profile.id);
+      const prior=executionEvents.find(row=>row.id===payload.p_event_id);
+      if(prior){await json(200,prior.id);return;}
+      if(!task||task.updated_at!==payload.p_expected_updated_at){await json(409,{code:'40001',message:'Task changed'});return;}
+      const statuses={start:'in_progress',pause:'todo',partial:'todo',block:'blocked',cancel:'cancelled',complete:'completed'};
+      const outcomes={partial:'partial_progress',block:'blocked',cancel:'no_longer_applicable',complete:'complete'};
+      const at=new Date().toISOString();
+      Object.assign(task,{status:statuses[payload.p_action],completion_outcome:outcomes[payload.p_action]??task.completion_outcome??null,completed_at:payload.p_action==='complete'?at:null,updated_at:at});
+      executionEvents.push({id:payload.p_event_id,task_id:task.id,owner_user_id:profile.id,action:payload.p_action,note:payload.p_note,occurred_at:at});
+      await json(200,payload.p_event_id);return;
+    }
+
+    if (url.pathname === '/rest/v1/daily_plan_decision' && method === 'GET') {
+      const rows = dailyPlanDecisions.filter(row => (!url.searchParams.get('owner_user_id') || url.searchParams.get('owner_user_id') === 'eq.' + row.owner_user_id) && (!url.searchParams.get('plan_date') || url.searchParams.get('plan_date') === 'eq.' + row.plan_date) && (!url.searchParams.get('id') || url.searchParams.get('id') === 'eq.' + row.id)).sort((a,b)=>b.revision-a.revision).slice(0,1);
+      await json(200, rows);
+      return;
+    }
+    if (url.pathname === '/rest/v1/daily_plan_decision' && method === 'POST') {
+      const payload = request.postDataJSON();
+      if (payload.owner_user_id !== profile.id) { await json(403,{code:'42501'}); return; }
+      if (dailyPlanDecisions.some(row=>row.id===payload.id || (row.owner_user_id===payload.owner_user_id && row.plan_date===payload.plan_date && row.revision===payload.revision))) { await json(409,{code:'23505'}); return; }
+      const row={...payload,created_at:new Date().toISOString()};
+      dailyPlanDecisions.push(row);await json(201,row);return;
     }
 
     if (url.pathname === '/rest/v1/task' && method === 'GET') {
@@ -729,8 +771,10 @@ async function mockSupabaseSession(page, initialData = {}) {
       const allowedStatuses = statusFilter.startsWith('in.(')
         ? statusFilter.slice(4, -1).split(',')
         : [];
+      const versionFilter = url.searchParams.get('updated_at');
       const matching = taskRows.filter((row) => targetIds.includes(row.id)
         && ownerFilter === `eq.${row.owner_user_id}`
+        && (!versionFilter || versionFilter === `eq.${row.updated_at}`)
         && (!statusEquals || row.status === statusEquals)
         && (!allowedStatuses.length || allowedStatuses.includes(row.status))
         && (!archiveFilter || (archiveFilter === 'is.null' && row.archived_at == null) || (archiveFilter === 'not.is.null' && row.archived_at != null))
@@ -739,7 +783,7 @@ async function mockSupabaseSession(page, initialData = {}) {
         await json(200, []);
         return;
       }
-      matching.forEach((task) => Object.assign(task, payload));
+      matching.forEach((task) => Object.assign(task, payload, { updated_at: new Date().toISOString() }));
       if (idFilter.startsWith('in.(')) updatedTasks.push({ ids: matching.map((task) => task.id), ...payload });
       else updatedTasks.push({ ...payload });
       await json(200, matching.map((task) => ({ id: task.id })), { 'content-range': `0-${matching.length - 1}/*` });
@@ -3517,9 +3561,9 @@ test('Today separates overdue tasks, allows moving them to today and totals esti
 
   await expect(page.getByRole('heading', { name: 'Hoy', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Atrasadas', exact: true })).toBeVisible();
-  await expect(page.getByText('Pagar factura atrasada')).toBeVisible();
-  await expect(page.getByText('Preparar reunión de hoy')).toBeVisible();
-  await expect(page.getByText('Comprar materiales')).toBeVisible();
+  await expect(page.getByText('Pagar factura atrasada', { exact: true })).toBeVisible();
+  await expect(page.getByText('Preparar reunión de hoy', { exact: true })).toBeVisible();
+  await expect(page.getByText('Comprar materiales', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pasar a hoy: Pagar factura atrasada' })).toBeVisible();
   await page.getByRole('button', { name: 'Pasar a hoy: Pagar factura atrasada' }).click();
 
@@ -3593,7 +3637,7 @@ test('Today dashboard derives goal and project progress, weekly execution, block
   await expect(page.locator('.today-watch-row').filter({ hasText: 'Esperando respuesta externa' })).toContainText('Bloqueada');
   await expect(page.locator('.today-watch-row').filter({ hasText: 'Meta de prueba' })).toContainText('Meta');
   await expect(page.locator('.today-watch-row').filter({ hasText: 'Proyecto de prueba' })).toContainText('Proyecto');
-  await expect(page.getByText('Tarea vinculada pendiente')).toBeVisible();
+  await expect(page.getByText('Tarea vinculada pendiente', { exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -6220,4 +6264,57 @@ test('Agenda edits recurring series using explicit this-and-following and entire
     title: 'Serie completa editada',
     recurrence_rule: { frequency: 'DAILY' },
   });
+});
+
+test('Planner saves a revision, reloads it, executes a task and closes without cancelling others',async({page})=>{
+ const today=await todayInBrowserHavana(page);
+ const task=(id,action,priority)=>({id,owner_user_id:profile.id,created_by_user_id:profile.id,action,status:'todo',priority,due_date:today,estimated_duration_minutes:20,time_zone:'America/Havana',archived_at:null,deleted_at:null,created_at:'2026-11-19T12:00:00Z',updated_at:'2026-11-19T12:00:00Z'});
+ const first=task('00000000-0000-7000-8000-000000000881','Preparar prueba del plan',1);
+ const second=task('00000000-0000-7000-8000-000000000882','Otra acción del plan',2);
+ await mockSupabaseSession(page,{tasks:[first,second]});
+ await page.goto('/');
+ await page.getByLabel('Correo electrónico').fill(authUser.email);
+ await page.getByLabel('Contraseña').fill('not-a-real-password');
+ await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ const planner=page.getByRole('region',{name:'Propuesta de enfoque'});
+ await expect(planner.getByText('Prioridad propuesta: Preparar prueba del plan',{exact:true})).toBeVisible();
+ await planner.getByRole('button',{name:'Guardar plan propuesto'}).click();
+ await expect(planner.getByText('Última decisión: Aceptado · revisión 1',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(planner.getByText('Última decisión: Aceptado · revisión 1',{exact:true})).toBeVisible();
+ await planner.getByRole('button',{name:'Iniciar tarea del plan: Preparar prueba del plan',exact:true}).click();
+ await expect(planner.getByRole('heading',{name:'En ejecución: Preparar prueba del plan'})).toBeVisible();
+ await planner.getByRole('button',{name:'Registrar resultado completo'}).click();
+ await expect(planner.getByRole('heading',{name:'En ejecución: Preparar prueba del plan'})).toHaveCount(0);
+ await planner.getByText('Resumen del día',{exact:true}).click();
+ await planner.getByRole('button',{name:'Terminé por hoy'}).click();
+ await expect(planner.getByText('Última decisión: Cerrado · revisión 2',{exact:true})).toBeVisible();
+ expect(first.status).toBe('completed');expect(second.status).toBe('todo');
+});
+
+test('Planner can begin without accepting the whole plan and retain focus across refresh',async({page})=>{
+ const today=await todayInBrowserHavana(page);
+ const row={id:'00000000-0000-7000-8000-000000000883',owner_user_id:profile.id,created_by_user_id:profile.id,action:'Acción directa del día',status:'todo',priority:1,due_date:today,estimated_duration_minutes:20,archived_at:null,deleted_at:null,created_at:'2026-11-19T12:00:00Z',updated_at:'2026-11-19T12:00:00Z'};
+ await mockSupabaseSession(page,{tasks:[row]});await page.goto('/');await page.getByLabel('Correo electrónico').fill(authUser.email);await page.getByLabel('Contraseña').fill('not-a-real-password');await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ const planner=page.getByRole('region',{name:'Propuesta de enfoque'});
+ await planner.getByRole('button',{name:'Empezar esta prioridad sin aceptar el plan completo'}).click();
+ await expect(planner.getByRole('heading',{name:'En ejecución: Acción directa del día'})).toBeVisible();
+ await expect(planner.getByRole('button',{name:'Volver a la vista completa'})).toBeVisible();
+ await planner.getByRole('button',{name:'Pausar ejecución'}).click();
+ await expect(planner.getByRole('heading',{name:'En ejecución: Acción directa del día'})).toHaveCount(0);
+ expect(row.status).toBe('todo');
+});
+test('Personal search routes to matching task and milestone records',async({page})=>{
+ const row={id:'00000000-0000-7000-8000-000000000884',owner_user_id:profile.id,created_by_user_id:profile.id,action:'Localizar informe único',status:'todo',priority:1,archived_at:null,deleted_at:null,created_at:'2026-11-19T12:00:00Z',updated_at:'2026-11-19T12:00:00Z'};
+ const project={id:'00000000-0000-7000-8000-000000000885',owner_user_id:profile.id,created_by_user_id:profile.id,name:'Proyecto de búsqueda',status:'active',archived_at:null,deleted_at:null};
+ const milestone={id:'00000000-0000-7000-8000-000000000886',owner_user_id:profile.id,project_id:project.id,title:'Hito localizable',status:'todo',updated_at:'2026-11-19T12:00:00Z'};
+ await mockSupabaseSession(page,{tasks:[row],projects:[project],projectMilestones:[milestone]});
+ await page.goto('/');await page.getByLabel('Correo electrónico').fill(authUser.email);await page.getByLabel('Contraseña').fill('not-a-real-password');await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();
+ await page.getByRole('button',{name:'Buscar',exact:true}).click();
+ await page.getByLabel('Buscar en Mi vida').fill('informe único');await page.getByRole('button',{name:'Buscar registros'}).click();
+ const result=page.getByRole('region',{name:'Búsqueda personal'});await expect(result.getByText(row.action,{exact:true})).toBeVisible();await result.getByRole('button',{name:'Abrir sección'}).click();
+ await expect(page.getByRole('heading',{name:'Tareas',exact:true})).toBeVisible();await expect(page.getByText(row.action,{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Buscar',exact:true}).click();await page.getByLabel('Buscar en Mi vida').fill('Hito localizable');await page.getByRole('button',{name:'Buscar registros'}).click();
+ await result.getByRole('button',{name:'Abrir sección'}).click();const panel=page.getByRole('region',{name:'Hitos del proyecto'});await expect(panel.getByText(/Hito localizable/)).toBeVisible();await panel.getByRole('button',{name:'Marcar conseguido'}).click();await expect(panel.getByText(/Conseguido/)).toBeVisible();
 });

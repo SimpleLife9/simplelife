@@ -168,6 +168,18 @@ jobs:
       - name: Test TaskSchedule ownership, idempotency, optimistic concurrency and audit in ephemeral local Postgres
         run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/agenda-task-schedule.test.sql
 
+      - name: Test daily plan ownership, revision and append-only decisions in ephemeral local Postgres
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/daily-plan.test.sql
+
+      - name: Test authenticated planner execution journal and retry semantics
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/planner-execution.test.sql
+
+      - name: Test private daily summary scheduling and personal search isolation
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/planner-summary-search.test.sql
+
+      - name: Test milestone ownership and confirmed planner patterns
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/planner-milestones-patterns.test.sql
+
       - name: Test Protected Time to TaskSchedule conflict consent and audit in ephemeral local Postgres
         run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/agenda-protected-time-task-schedule-conflicts.test.sql
 
@@ -223,12 +235,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_SHA: ${{ github.sha }}
+          EXPECTED_PREVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           node --input-type=module <<'NODE'
           import { createHash } from 'node:crypto';
-          import { readFile } from 'node:fs/promises';
+          import { readFile, appendFile } from 'node:fs/promises';
 
           async function findLatestPreviewDeployment() {
             const response = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments?per_page=100`, {
@@ -249,7 +261,7 @@ jobs:
               if (!encoded) continue;
               let payload;
               try { payload = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')); } catch { continue; }
-              const deployment = payload.rows?.find((row) => row.status === 'Deployed' && Array.isArray(row.deployment_urls) && row.deployment_urls.length > 0);
+              const deployment = payload.rows?.find((row) => row.status === 'Deployed' && row.commit_hash === process.env.EXPECTED_PREVIEW_HEAD && Array.isArray(row.deployment_urls) && row.deployment_urls.length > 0);
               const url = deployment?.deployment_urls?.find((value) => value.startsWith('https://') && value.endsWith('-simplelife-inbox-p2-preview.robvg9.workers.dev'));
               if (url) return { url, commitHash: deployment.commit_hash };
             }
@@ -400,6 +412,7 @@ jobs:
                       console.log('Preview serves the exact production Service Worker (sha256 ' + actualServiceWorkerHash + ').');
                       console.log('Preview app document HTML matches dist/index.html byte-for-byte (' + documentCacheControl + ').');
                       console.log('Preview isolation headers verified (COOP ' + coop + '; COEP ' + coep + ').');
+                      await appendFile(process.env.GITHUB_ENV, 'PWA_BASE_URL=' + previewUrl + '\n');
                       process.exit(0);
                     }
                   }
@@ -436,9 +449,9 @@ jobs:
           test -s tests/fixtures/audio/synthetic-spanish-voice.wav
       - name: Verify Cloudflare Preview cold launch after full browser restart
         if: github.event_name == 'pull_request'
-        env:
-          PWA_BASE_URL: https://feat-phase2-inbox-completion-v1-simplelife-inbox-p2-preview.robvg9.workers.dev
-        run: npm run test:pwa
+        run: |
+          test -n "$PWA_BASE_URL"
+          npm run test:pwa
 
       - name: Upload browser traces on failure
         if: failure()

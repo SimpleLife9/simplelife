@@ -1743,7 +1743,7 @@ function AgendaCalendarPage({ profile, refreshKey, runAction, busy }) {
 
 
 export function AgendaPage(props) {
-  const [panel, setPanel] = useState('calendar');
+  const [panel, setPanel] = useState(() => props.plannerDraft ? 'tasks' : 'calendar');
   return (
     <div className="agenda-shell">
       <nav className="agenda-panel-switch" aria-label="Secciones de Agenda">

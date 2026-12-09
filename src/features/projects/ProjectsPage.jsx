@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useMemo, useState } from 'react';
+import {ProjectMilestones} from './ProjectMilestones.jsx';
 import { supabase } from '../../lib/supabase.js';
 import { uuidv7 } from '../../lib/uuidv7.js';
 import { formatDate } from '../../lib/date-time.js';
@@ -10,7 +11,7 @@ import { TextAreaField } from '../../shared/components/TextAreaField.jsx';
 import { StatusTag } from '../../shared/components/StatusTag.jsx';
 import { ProjectStatusTag } from '../../shared/components/ProjectStatusTag.jsx';
 
-export function ProjectsPage({ profile, refreshKey, runAction, busy, setActivePage, setMorePage }) {
+export function ProjectsPage({ profile, refreshKey, runAction, busy, setActivePage, setMorePage, initialRecord }) {
   const { rows: projects, loading, localError } = useRows('project', profile, refreshKey, (query) => query.is('deleted_at', null).order('created_at', { ascending: false }));
   const { rows: links } = useRows('task_project_link', profile, refreshKey);
   const { rows: tasks } = useRows('task', profile, refreshKey, (query) => query.is('deleted_at', null));
@@ -21,9 +22,9 @@ export function ProjectsPage({ profile, refreshKey, runAction, busy, setActivePa
   const [purpose, setPurpose] = useState('');
   const [startDate, setStartDate] = useState('');
   const [targetDate, setTargetDate] = useState('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialRecord?.kind==='milestone'?'':initialRecord?.title||'');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [lifecycleFilter, setLifecycleFilter] = useState('active');
+  const [lifecycleFilter, setLifecycleFilter] = useState(initialRecord?'all':'active');
   const [sortBy, setSortBy] = useState('recent');
   const [editingProject, setEditingProject] = useState(null);
   const [editName, setEditName] = useState('');
@@ -32,6 +33,8 @@ export function ProjectsPage({ profile, refreshKey, runAction, busy, setActivePa
   const [editTargetDate, setEditTargetDate] = useState('');
   const [editStatus, setEditStatus] = useState('planning');
   const [selectedProject, setSelectedProject] = useState(null);
+  const openedSearch=useRef(false);
+  useEffect(()=>{if(openedSearch.current||!initialRecord)return;const id=initialRecord.kind==='milestone'?initialRecord.parent_id:initialRecord.record_id;const row=projects.find(x=>x.id===id);if(row){openedSearch.current=true;setSelectedProject(row);}},[projects,initialRecord]);
   const [showRelationForm, setShowRelationForm] = useState(false);
   const [relationTarget, setRelationTarget] = useState('');
   const [showNewProject, setShowNewProject] = useState(false);
@@ -305,6 +308,7 @@ export function ProjectsPage({ profile, refreshKey, runAction, busy, setActivePa
           </div>
           <div className="project-detail-meta"><ProjectStatusTag status={selectedProject.status} archived={Boolean(selectedProject.archived_at)} /><span>{selectedProject.start_date ? `Inicio: ${formatDate(selectedProject.start_date)}` : 'Sin fecha de inicio'}</span><span>{selectedProject.target_date ? `Objetivo: ${formatDate(selectedProject.target_date)}` : 'Sin fecha objetivo'}</span></div>
           {selectedProject.purpose && <p className="project-detail-purpose">{selectedProject.purpose}</p>}
+          <ProjectMilestones key={selectedProject.id} project={selectedProject} profile={profile} refreshKey={refreshKey} busy={busy} runAction={runAction} highlightId={initialRecord?.kind==='milestone'?initialRecord.record_id:null}/>
           <div className="project-task-summary"><div><strong>{taskCounts.total}</strong><small>Tareas vinculadas</small></div><div><strong>{taskCounts.active}</strong><small>Abiertas</small></div><div><strong>{taskCounts.completed}</strong><small>Completadas</small></div><div><strong>{taskCounts.blocked}</strong><small>Bloqueadas</small></div></div>
           <div className="project-detail-section project-goal-link-section">
             <div className="project-relation-heading"><strong>Metas y submetas vinculadas</strong><button type="button" className="text-button" disabled={Boolean(selectedProject.archived_at) || busy} onClick={() => setShowRelationForm((visible) => !visible)}>{showRelationForm ? 'Cancelar' : 'Vincular meta o submeta'}</button></div>

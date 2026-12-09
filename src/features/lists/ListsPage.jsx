@@ -11,15 +11,15 @@ function isArchived(list) {
   return Boolean(list.archived_at) || list.status === 'archived';
 }
 
-export function ListsPage({ profile, refreshKey, runAction, busy, setActivePage, setMorePage }) {
+export function ListsPage({ profile, refreshKey, runAction, busy, setActivePage, setMorePage, initialRecord }) {
   const { rows: lists, loading, localError } = useRows('user_list', profile, refreshKey, (query) => query.is('deleted_at', null).order('created_at', { ascending: false }));
   const { rows: allItems, loading: itemsLoading, localError: itemsError } = useRows('list_item', profile, refreshKey, (query) => query.order('position').order('created_at'));
   const { rows: tasks } = useRows('task', profile, refreshKey, (query) => query.is('deleted_at', null).order('created_at', { ascending: false }));
   const [name, setName] = useState('');
   const [purpose, setPurpose] = useState('');
   const [draftItems, setDraftItems] = useState({});
-  const [searchTerm, setSearchTerm] = useState('');
-  const [archiveFilter, setArchiveFilter] = useState('active');
+  const [searchTerm, setSearchTerm] = useState(initialRecord?.kind==='list_item'?initialRecord.detail:initialRecord?.title||'');
+  const [archiveFilter, setArchiveFilter] = useState(initialRecord?'all':'active');
   const [showNewList, setShowNewList] = useState(false);
   const [editingList, setEditingList] = useState(null);
   const [editListName, setEditListName] = useState('');

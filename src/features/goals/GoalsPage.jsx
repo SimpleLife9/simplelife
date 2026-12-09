@@ -8,14 +8,15 @@ import { EmptyState } from '../../shared/components/EmptyState.jsx';
 import { Field } from '../../shared/components/Field.jsx';
 import { StatusTag } from '../../shared/components/StatusTag.jsx';
 
-export function GoalsPage({ profile, refreshKey, runAction, busy }) {
+export function GoalsPage({ profile, refreshKey, runAction, busy, initialRecord }) {
   const { rows: areas, loading, localError } = useRows('life_area', profile, refreshKey, (query) => query.is('deleted_at', null).order('position').order('created_at'));
   const { rows: goals } = useRows('goal', profile, refreshKey, (query) => query.is('deleted_at', null).order('created_at', { ascending: false }));
   const { rows: subgoals } = useRows('subgoal', profile, refreshKey, (query) => query.is('deleted_at', null).order('created_at'));
   const { rows: tasks } = useRows('task', profile, refreshKey, (query) => query.is('deleted_at', null).order('created_at', { ascending: false }));
   const { rows: projects } = useRows('project', profile, refreshKey, (query) => query.is('deleted_at', null));
   const { rows: contributionRelations } = useRows('contribution_relation', profile, refreshKey);
-  const [activeView, setActiveView] = useState('areas');
+  const [activeView, setActiveView] = useState(initialRecord?.kind==='goal'?'goals':initialRecord?.kind==='subgoal'?'subgoals':'areas');
+  const [recordFilter,setRecordFilter]=useState(initialRecord?.record_id||null);
   const [areaTitle, setAreaTitle] = useState('');
   const [areaDescription, setAreaDescription] = useState('');
   const [editingArea, setEditingArea] = useState(null);
@@ -151,7 +152,7 @@ export function GoalsPage({ profile, refreshKey, runAction, busy }) {
     setNewSubgoalGoalId(goalId || (subgoalGoalFilter !== 'all' ? subgoalGoalFilter : (goals[0]?.id || '')));
     setShowSubgoalModal(true);
   };
-  const visibleSubgoals = subgoals.filter((subgoal) => subgoalGoalFilter === 'all' || subgoal.goal_id === subgoalGoalFilter);
+  const visibleSubgoals = subgoals.filter((subgoal) => (subgoalGoalFilter === 'all' || subgoal.goal_id === subgoalGoalFilter) && (!recordFilter || subgoal.id===recordFilter));
   const viewHeading = activeView === 'areas' ? 'Tus áreas de vida' : activeView === 'goals' ? 'Tus metas' : 'Tus submetas';
 
   return <>
@@ -161,9 +162,9 @@ export function GoalsPage({ profile, refreshKey, runAction, busy }) {
           <SectionTitle detail={areas.length + ' áreas · ' + goals.length + ' metas · ' + subgoals.length + ' submetas'}>Organiza tu vida</SectionTitle>
         </div>
         <div className="life-view-tabs" role="group" aria-label="Apartados de objetivos">
-          <button type="button" className={activeView === 'areas' ? 'life-view-tab active' : 'life-view-tab'} aria-pressed={activeView === 'areas'} onClick={() => setActiveView('areas')}>Áreas</button>
-          <button type="button" className={activeView === 'goals' ? 'life-view-tab active' : 'life-view-tab'} aria-pressed={activeView === 'goals'} onClick={() => setActiveView('goals')}>Metas</button>
-          <button type="button" className={activeView === 'subgoals' ? 'life-view-tab active' : 'life-view-tab'} aria-pressed={activeView === 'subgoals'} onClick={() => setActiveView('subgoals')}>Submetas</button>
+          <button type="button" className={activeView === 'areas' ? 'life-view-tab active' : 'life-view-tab'} aria-pressed={activeView === 'areas'} onClick={() => {setRecordFilter(null);setActiveView('areas');}}>Áreas</button>
+          <button type="button" className={activeView === 'goals' ? 'life-view-tab active' : 'life-view-tab'} aria-pressed={activeView === 'goals'} onClick={() => {setRecordFilter(null);setActiveView('goals');}}>Metas</button>
+          <button type="button" className={activeView === 'subgoals' ? 'life-view-tab active' : 'life-view-tab'} aria-pressed={activeView === 'subgoals'} onClick={() => {setRecordFilter(null);setActiveView('subgoals');}}>Submetas</button>
         </div>
         <div className="section-heading-row goals-section-heading">
           <SectionTitle detail={activeView === 'areas' ? 'Ordena y administra los ámbitos importantes de tu vida.' : activeView === 'goals' ? 'Cada meta tiene un resultado, un motivo y una fecha objetivo.' : 'Desglosa cada meta en pasos concretos que puedas completar.'}>{viewHeading}</SectionTitle>
@@ -175,17 +176,19 @@ export function GoalsPage({ profile, refreshKey, runAction, busy }) {
         </div>
 
         {loading && activeView === 'areas' ? <p className="muted">Cargando áreas…</p> : localError && activeView === 'areas' ? <div className="form-error">{localError}</div> : <>
+          {recordFilter&&<p>Resultado de búsqueda <button type="button" className="text-button" onClick={()=>setRecordFilter(null)}>Mostrar todos</button></p>}
           {activeView === 'areas' && (areas.length ? <div className="area-grid">{areas.map((area, areaIndex) => {
+            if(recordFilter&&area.id!==recordFilter)return null;
             const areaGoals = goals.filter((goal) => goal.life_area_id === area.id);
             return <div className="area-card" key={area.id}>
               <div className="area-card-top"><span className="area-symbol">◎</span><span className="area-count">Posición {areaIndex + 1} de {areas.length}</span></div>
               <div className="area-heading-edit"><div><h3>{area.title}</h3>{area.description && <p>{area.description}</p>}</div><button type="button" className="task-edit-button" onClick={() => openAreaEditor(area)} aria-label={'Editar área: ' + area.title}>Editar área</button></div>
-              <div className="area-area-summary"><strong>{areaGoals.length} {areaGoals.length === 1 ? 'meta asociada' : 'metas asociadas'}</strong><button type="button" className="text-button" onClick={() => { setSubgoalGoalFilter('all'); setActiveView('goals'); }}>Ver todas las metas →</button></div>
+              <div className="area-area-summary"><strong>{areaGoals.length} {areaGoals.length === 1 ? 'meta asociada' : 'metas asociadas'}</strong><button type="button" className="text-button" onClick={() => { setRecordFilter(null); setSubgoalGoalFilter('all'); setActiveView('goals'); }}>Ver todas las metas →</button></div>
               <div className="area-inline-actions"><StatusTag status={area.status || 'active'} /><div className="area-management-actions"><button type="button" className="text-button" disabled={busy || areaIndex === 0} onClick={() => moveArea(area, -1)} aria-label={'Mover área arriba: ' + area.title}>↑ Subir</button><button type="button" className="text-button" disabled={busy || areaIndex === areas.length - 1} onClick={() => moveArea(area, 1)} aria-label={'Mover área abajo: ' + area.title}>↓ Bajar</button><button type="button" className="text-button" disabled={busy} onClick={() => setAreaStatus(area)}>{area.status === 'paused' ? 'Reactivar área' : 'Pausar área'}</button></div></div>
             </div>;
           })}</div> : <EmptyState title="Empieza por tus áreas" detail="Crea ámbitos para ordenar lo que importa en tu vida." />)}
 
-          {activeView === 'goals' && (goals.length ? <div className="goal-catalog-grid">{goals.map((goal, goalIndex) => {
+          {activeView === 'goals' && (goals.length ? <div className="goal-catalog-grid">{goals.filter(a=>!recordFilter||a.id===recordFilter).map((goal, goalIndex) => {
             const area = areas.find((item) => item.id === goal.life_area_id);
             const goalSubgoals = subgoals.filter((subgoal) => subgoal.goal_id === goal.id);
             const goalProjects = contributionRelations.filter((relation) => relation.goal_id === goal.id && relation.project_id && relation.relation_status === 'confirmed').map((relation) => projects.find((project) => project.id === relation.project_id)).filter(Boolean);
@@ -201,7 +204,7 @@ export function GoalsPage({ profile, refreshKey, runAction, busy }) {
               <div className="goal-related-tasks"><span>Tareas que contribuyen · {goalTaskRows.length}</span>{goalTaskRows.length ? <div>{goalTaskRows.slice(0, 4).map((task) => <span className="goal-related-task-tag" key={task.id}><strong>{task.action}</strong><small>{task.archived_at ? 'Archivada' : task.status === 'completed' ? 'Completada' : task.status === 'in_progress' ? 'En curso' : task.status === 'blocked' ? 'Bloqueada' : 'Pendiente'}</small></span>)}{goalTaskRows.length > 4 && <small>+{goalTaskRows.length - 4} tareas más</small>}</div> : <small>Sin tareas vinculadas</small>}</div>
               <div className="goal-record-footer">
                 <label className="record-status-field"><span>Estado de la meta</span><select aria-label={'Estado de meta: ' + goal.title} value={goal.status || 'active'} disabled={busy} onChange={(event) => setGoalStatus(goal, event.target.value)}><option value="draft">Borrador</option><option value="active">Activa</option><option value="paused">En pausa</option><option value="completed">Completada</option><option value="cancelled">Cancelada</option></select></label>
-                <button type="button" className="text-button" onClick={() => { setSubgoalGoalFilter(goal.id); setActiveView('subgoals'); }}>Ver {goalSubgoals.length} submetas →</button>
+                <button type="button" className="text-button" onClick={() => { setRecordFilter(null); setSubgoalGoalFilter(goal.id); setActiveView('subgoals'); }}>Ver {goalSubgoals.length} submetas →</button>
               </div>
             </article>;
           })}</div> : <EmptyState title="Todavía no tienes metas" detail="Pulsa Nueva Meta para crear la primera y asociarla a un área." />)}
