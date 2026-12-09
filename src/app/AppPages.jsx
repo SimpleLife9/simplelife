@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import { TodayPage } from '../features/today/TodayPage.jsx';
 import { AgendaPage } from '../features/agenda/AgendaPage.jsx';
 import { InboxPage } from '../features/inbox/InboxPage.jsx';
@@ -17,10 +18,12 @@ export function AppPages({
   setActivePage,
   setMorePage,
 }) {
+  const [agendaDraft,setAgendaDraft]=useState(null);
+  const openPlannerAgenda=(draft=null)=>{setAgendaDraft(draft&&draft.ownerId===profile?.id?draft:null);setActivePage('agenda');};
   return (
     <>
-      {activePage === 'agenda' && <AgendaPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
-      {activePage === 'today' && <TodayPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} />}
+      {activePage === 'agenda' && <AgendaPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} plannerDraft={agendaDraft?.ownerId===profile?.id?agendaDraft:null} consumePlannerDraft={()=>setAgendaDraft(null)} />}
+      {activePage === 'today' && <TodayPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} openPlannerAgenda={openPlannerAgenda} />}
       {activePage === 'inbox' && <InboxPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} />}
       {activePage === 'goals' && <GoalsPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
       {activePage === 'projects' && <ProjectsPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} />}
