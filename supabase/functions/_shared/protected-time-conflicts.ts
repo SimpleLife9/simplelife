@@ -7,6 +7,10 @@ import { resolveLocalDateTimeRange } from "../agenda-time-resolve/resolver.ts";
 export const DEFAULT_AGENDA_TIME_ZONE = "America/Havana";
 export const MAX_ACTIVE_PROTECTED_TIME_BLOCKS = 500;
 
+type UserClient = {
+  from(table: string): any;
+};
+
 type AdminClient = {
   from(table: string): any;
 };
@@ -39,12 +43,14 @@ export type ProtectedTimeAssessment = {
  * decisions and snapshot through the same Event writer RPC.
  */
 export async function assessOwnerProtectedTimeConflicts({
+  supabase,
   supabaseAdmin,
   ownerProfileId,
   event,
   suppliedDecisions,
   now,
 }: {
+  supabase: UserClient;
   supabaseAdmin: AdminClient;
   ownerProfileId: string;
   event: EventRecord;
@@ -58,7 +64,7 @@ export async function assessOwnerProtectedTimeConflicts({
 }> {
   let calendarTimeZone = DEFAULT_AGENDA_TIME_ZONE;
   if (event.temporal_kind === "all_day") {
-    const preference = await supabaseAdmin
+    const preference = await supabase
       .from("user_preference")
       .select("time_zone")
       .eq("user_id", ownerProfileId)

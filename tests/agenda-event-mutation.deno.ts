@@ -74,6 +74,22 @@ function mockContext({
   const calls: Record<string, unknown> = { profileLookup: 0, rpc: 0, rpcName: null, rpcArgs: null };
   const supabase = {
     from(table: string) {
+      if (table === "user_preference") {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async maybeSingle() {
+                    calls.preferenceLookup = Number(calls.preferenceLookup ?? 0) + 1;
+                    return { data: { time_zone: "America/Havana" }, error: null };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
       if (table !== "user_profile") throw new Error("unexpected user client table " + table);
       return {
         select() {
@@ -123,15 +139,6 @@ function mockContext({
           async maybeSingle() { return { data: currentEvent, error: null }; },
         };
         return query;
-      }
-      if (table === "user_preference") {
-        return {
-          select() {
-            return {
-              eq() { return { async maybeSingle() { return { data: { time_zone: "America/Havana" }, error: null }; } }; },
-            };
-          },
-        };
       }
       if (table === "protected_time_block") {
         const query: any = {

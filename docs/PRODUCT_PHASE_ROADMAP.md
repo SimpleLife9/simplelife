@@ -45,17 +45,35 @@ This is a preparation phase, not a new product module. It prevents new features 
 **Objective:** capture anything with minimal friction and turn it into traceable, recoverable information.
 
 **Deliverables**
-- Global text/voice capture and transcription.
-- Original capture preservation and multi-item splitting.
-- Eight categories: task, event, request, habit, goal/subgoal, project, note/idea and list.
-- Confidence-aware suggestions and selective clarification.
-- Traceable destinations, correction history, deduplication/merge proposals.
-- Processing/sync/review/authorization views.
-- Recoverable trash, search and safe deletion flow.
-- Offline capture, retry and idempotent synchronization design.
+- Text capture with original preservation and lossless multi-item splitting.
+- Eight advisory categories: task, event, request, habit, goal/subgoal, project, note/idea and list.
+- Confidence/clarification indicators, manual correction and auditable acceptance/rejection.
+- Owner-scoped, traceable destinations: task, Agenda Event, existing Goal/Subgoal, Project, note/idea and list.
+- Indexed full-text search and paginated navigation across the full capture archive.
+- Cross-archive normalized duplicate discovery without automatic merge/deletion.
+- Secure processing queue, bounded retries, leases, authenticated worker and scheduled-dispatcher endpoint.
+- Recoverable 30-day trash, followed by bounded physical purge and privacy-safe audit metadata.
+- Desktop/mobile web flows, local Whisper.cpp voice transcription, encrypted offline persistence and idempotent synchronization.
+- First-party statistical Inbox classifier (`inbox-tfidf-hybrid-v1`), trained only on synthetic examples; advisory-only, no external inference provider, no automatic destination creation.
 
-**Dependency:** Agenda event contracts must exist before event classification becomes a supported Inbox destination.
+**Dependency:** Agenda event contracts exist and Inbox creates Events through the authenticated Agenda writer. Habit and Request destination workflows remain in their later phases.
 
+**Implementation status — 4 December 2026: IMPLEMENTED IN DEV / INTEGRATION CI PASS / RELEASE NOT CLOSED.**
+- Clean-history integration candidate: [PR #101](https://github.com/SimpleLife9/simplelife/pull/101), branch `phase2-clean-integration-20261204`, based directly on `main` at `891db9b11deba03a4142d1731f0d6789f1c013b9`. The integration contains 131 changed paths and the branch is currently 7 commits ahead / 0 behind `main`. The historical source PR #97 remains open for traceability and is not the release candidate.
+- Exact current-HEAD CI [run #47395572262](https://github.com/SimpleLife9/simplelife/actions/runs/47395572262) completed SUCCESS on `4cfdad5fdf0c9bd513932a00599c1cd32257429c`. All workflow steps passed: unit, browser/mobile, local Supabase and ephemeral Postgres SQL/RLS/migrations, local Edge Runtime auth/worker/dispatcher/finalizer, production build, PWA offline cold start and Cloudflare Preview cold launch after a full browser restart. This is code/CI evidence, not owner acceptance or production certification.
+- The first-party bundled classifier `inbox-tfidf-hybrid-v1` uses TF-IDF + multinomial logistic regression, trained only on synthetic Spanish/English examples. It is advisory-only, its score is not a calibrated probability, ambiguity requests clarification, and no destination is created automatically. The deployed DEV worker v2 bundle includes the classifier module and model artifact. Owner-facing correction/rejection acceptance for this exact Preview/DEV build is still open.
+- DEV `inbox-processing-worker` v2 and `inbox-processing-process` v2 are ACTIVE with their intended secret-only / JWT authentication modes. The local-transcription migration is applied. The remote STT queue migration remains unapplied and its worker disabled; no external provider or paid inference is used.
+- Existing owner records confirm local Whisper.cpp transcription and saving, desktop/Android offline capture/sync, and browser-level Android offline cold reload. No private audio is routed to external inference. Phase 3 ARIA Planner/mission execution is out of Phase 2 scope.
+
+**Open exit gates — Phase 2 is not yet certified closed:**
+1. Independent human code review of the 131-file clean integration PR #101. No review submission or review thread is recorded; author self-approval is not a substitute.
+2. Hosted authenticated synthetic E2E against the newly deployed DEV worker/process revision. Local Edge Runtime CI and prior scheduler tests do not prove this exact hosted authenticated path.
+3. Owner-facing classifier correction/rejection acceptance in Preview/DEV, including confirmation that proposals never create destinations automatically.
+4. Physical Android hardware airplane-mode/radio-off cold-start and reconnect/idempotent retry. Browser DevTools offline emulation is not equivalent.
+5. Recovery-key rotation acceptance. Recovery-key restore is recorded PASS; rotation remains unverified and the previous key remains valid.
+
+
+**Release boundary:** PR #101 remains OPEN / Ready for review pending independent review and owner/device acceptance. No production migration or deployment. No remote transcription provider, billing, ARIA unpause, or private-audio transmission.
 ### Phase 3 — ARIA intelligent planner (Vision Phase C)
 
 **Objective:** turn tasks, events, availability and user preferences into an explainable daily plan.
