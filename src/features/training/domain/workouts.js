@@ -21,3 +21,14 @@ export function exerciseHistory(exerciseId,sessions,instances,logs){
  return [...grouped].map(([id,rows])=>({session:completed.get(id),...sessionMetrics(rows)})).sort((a,b)=>b.session.session_date.localeCompare(a.session.session_date)||String(b.session.finished_at).localeCompare(String(a.session.finished_at)));
 }
 export const displayKg=n=>n===null?'Sin datos':new Intl.NumberFormat('es',{maximumFractionDigits:2}).format(n)+' kg';
+
+export function setLoadChanges(sets){
+ const sorted=sets.filter(x=>x.status==='recorded').sort((a,b)=>a.set_number-b.set_number);
+ return sorted.map((row,i)=>{const before=i?loadKg(sorted[i-1]):null,after=loadKg(row);return {setNumber:row.set_number,deltaKg:before===null||after===null?null:after-before};});
+}
+export function compareExerciseSessions(current,previous){
+ if(!current||!previous)return null;
+ return {maxDeltaKg:current.maxKg===null||previous.maxKg===null?null:current.maxKg-previous.maxKg,
+ volumeDeltaKg:current.volumeKg===null||previous.volumeKg===null||current.unmeasuredSets||previous.unmeasuredSets?null:current.volumeKg-previous.volumeKg,
+ repsDelta:current.reps-previous.reps};
+}

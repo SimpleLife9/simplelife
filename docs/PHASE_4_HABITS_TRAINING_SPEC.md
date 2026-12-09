@@ -12,3 +12,6 @@ DEV migration 20261209222547: six private workout tables, exercise snapshots, re
 
 ## Third slice
 Habit links to multiple goals, Today and Agenda advisory panel, direct habit record navigation, atomic server routine reuse. Migration 20261209223556 tested in DEV. Next: browser tests for new flows, search, pattern suggestions, pagination, accurate metrics, training lifecycle and exact CI. Prior CI 48420405950 passed 65 steps. Status OPEN.
+
+## Advanced slice
+CI 48430192773: 67 successful steps. Explicit habit feedback, private paginated history (500 rows/page, max 20,000), routine order and lifecycle, unified search, conservative Spanish habit text/local voice capture (editable draft only), adjacent set load changes and comparisons across completed sessions. Non-measured loads break comparability; volume is kg × repetitions. No remote provider. Pending full new CI and explicit session attendance reconciliation.
