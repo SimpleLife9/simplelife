@@ -414,6 +414,7 @@ export async function handleRequest(
         ? priorProtectedInputs
         : requestedProtectedTimeDecisions;
       let protectedAssessment = await assessOwnerProtectedTimeConflicts({
+        supabase: ctx.supabase,
         supabaseAdmin: ctx.supabaseAdmin,
         ownerProfileId: profile.profileId,
         event: currentResult.data,
@@ -441,6 +442,7 @@ export async function handleRequest(
         });
         protectedDecisionInputs = reusable;
         protectedAssessment = await assessOwnerProtectedTimeConflicts({
+          supabase: ctx.supabase,
           supabaseAdmin: ctx.supabaseAdmin,
           ownerProfileId: profile.profileId,
           event: currentResult.data,
