@@ -52,6 +52,8 @@ const preference = {
 async function mockSupabaseSession(page, initialData = {}) {
   const dailyPlanDecisions = [];
   const executionEvents = [];
+  const milestoneRows=[...(initialData.projectMilestones||[])];
+  let plannerSetting=null;
   const insertedTasks = [];
   const updatedTasks = [];
   const calendarEvents = [...(initialData.calendarEvents || [])];
@@ -352,6 +354,14 @@ async function mockSupabaseSession(page, initialData = {}) {
       return;
     }
 
+    if (url.pathname === '/rest/v1/planner_day_setting' && method === 'GET') {await json(200,plannerSetting?[plannerSetting]:[]);return;}
+    if (url.pathname === '/rest/v1/planner_day_setting' && method === 'PATCH') {if(!plannerSetting){await json(200,[]);return;}Object.assign(plannerSetting,request.postDataJSON());await json(200,[{owner_user_id:profile.id}]);return;}
+    if (url.pathname === '/rest/v1/planner_day_setting' && method === 'POST') {plannerSetting=request.postDataJSON();await json(201,{owner_user_id:profile.id});return;}
+    if (url.pathname === '/rest/v1/planner_day_summary' && method === 'GET') {await json(200,[]);return;}
+    if (url.pathname === '/rest/v1/project_milestone' && method === 'GET') {const projectFilter=url.searchParams.get('project_id');await json(200,milestoneRows.filter(row=>!projectFilter||projectFilter==='eq.'+row.project_id));return;}
+    if (url.pathname === '/rest/v1/project_milestone' && method === 'POST') {const row={...request.postDataJSON(),status:'todo',updated_at:new Date().toISOString()};milestoneRows.push(row);await json(201,[{id:row.id}]);return;}
+    if (url.pathname === '/rest/v1/project_milestone' && method === 'PATCH') {const row=milestoneRows.find(x=>url.searchParams.get('id')==='eq.'+x.id&&url.searchParams.get('updated_at')==='eq.'+x.updated_at);if(!row){await json(200,[]);return;}Object.assign(row,request.postDataJSON(),{updated_at:new Date().toISOString()});await json(200,[{id:row.id}]);return;}
+    if (url.pathname === '/rest/v1/rpc/search_personal_records' && method === 'POST') {const q=request.postDataJSON().p_query.toLowerCase();const found=[...taskRows.filter(x=>!x.deleted_at).map(x=>({kind:'task',record_id:x.id,title:x.action,detail:x.description||'',archived:Boolean(x.archived_at)})),...milestoneRows.map(x=>({kind:'milestone',record_id:x.id,title:x.title,detail:x.description||'',parent_id:x.project_id,archived:false}))].filter(x=>x.title.toLowerCase().includes(q));await json(200,found);return;}
     if (url.pathname === '/rest/v1/planner_execution_event' && method === 'GET') {
       await json(200,executionEvents.filter(row=>row.owner_user_id===profile.id));return;
     }
@@ -6280,4 +6290,31 @@ test('Planner saves a revision, reloads it, executes a task and closes without c
  await planner.getByRole('button',{name:'Terminé por hoy'}).click();
  await expect(planner.getByText('Última decisión: Cerrado · revisión 2',{exact:true})).toBeVisible();
  expect(first.status).toBe('completed');expect(second.status).toBe('todo');
+});
+
+test('Planner can begin without accepting the whole plan and retain focus across refresh',async({page})=>{
+ const today=await todayInBrowserHavana(page);
+ const row={id:'00000000-0000-7000-8000-000000000883',owner_user_id:profile.id,created_by_user_id:profile.id,action:'Acción directa del día',status:'todo',priority:1,due_date:today,estimated_duration_minutes:20,archived_at:null,deleted_at:null,created_at:'2026-11-19T12:00:00Z',updated_at:'2026-11-19T12:00:00Z'};
+ await mockSupabaseSession(page,{tasks:[row]});await page.goto('/');await page.getByLabel('Correo electrónico').fill(authUser.email);await page.getByLabel('Contraseña').fill('not-a-real-password');await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ const planner=page.getByRole('region',{name:'Propuesta de enfoque'});
+ await planner.getByRole('button',{name:'Empezar esta prioridad sin aceptar el plan completo'}).click();
+ await expect(planner.getByRole('heading',{name:'En ejecución: Acción directa del día'})).toBeVisible();
+ await expect(planner.getByRole('button',{name:'Volver a la vista completa'})).toBeVisible();
+ await planner.getByRole('button',{name:'Pausar ejecución'}).click();
+ await expect(planner.getByRole('heading',{name:'En ejecución: Acción directa del día'})).toHaveCount(0);
+ expect(row.status).toBe('todo');
+});
+test('Personal search routes to matching task and milestone records',async({page})=>{
+ const row={id:'00000000-0000-7000-8000-000000000884',owner_user_id:profile.id,created_by_user_id:profile.id,action:'Localizar informe único',status:'todo',priority:1,archived_at:null,deleted_at:null,created_at:'2026-11-19T12:00:00Z',updated_at:'2026-11-19T12:00:00Z'};
+ const project={id:'00000000-0000-7000-8000-000000000885',owner_user_id:profile.id,created_by_user_id:profile.id,name:'Proyecto de búsqueda',status:'active',archived_at:null,deleted_at:null};
+ const milestone={id:'00000000-0000-7000-8000-000000000886',owner_user_id:profile.id,project_id:project.id,title:'Hito localizable',status:'todo',updated_at:'2026-11-19T12:00:00Z'};
+ await mockSupabaseSession(page,{tasks:[row],projects:[project],projectMilestones:[milestone]});
+ await page.goto('/');await page.getByLabel('Correo electrónico').fill(authUser.email);await page.getByLabel('Contraseña').fill('not-a-real-password');await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();
+ await page.getByRole('button',{name:'Buscar',exact:true}).click();
+ await page.getByLabel('Buscar en Mi vida').fill('informe único');await page.getByRole('button',{name:'Buscar registros'}).click();
+ const result=page.getByRole('region',{name:'Búsqueda personal'});await expect(result.getByText(row.action,{exact:true})).toBeVisible();await result.getByRole('button',{name:'Abrir sección'}).click();
+ await expect(page.getByRole('heading',{name:'Tareas',exact:true})).toBeVisible();await expect(page.getByText(row.action,{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Buscar',exact:true}).click();await page.getByLabel('Buscar en Mi vida').fill('Hito localizable');await page.getByRole('button',{name:'Buscar registros'}).click();
+ await result.getByRole('button',{name:'Abrir sección'}).click();const panel=page.getByRole('region',{name:'Hitos del proyecto'});await expect(panel.getByText(/Hito localizable/)).toBeVisible();await panel.getByRole('button',{name:'Marcar conseguido'}).click();await expect(panel.getByText(/Conseguido/)).toBeVisible();
 });

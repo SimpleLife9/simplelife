@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import './planner-focus-mode.css';
+import {PlannerVoiceInput} from './PlannerVoiceInput.jsx';
 import {PlannerSummaryPanel} from './PlannerSummaryPanel.jsx';
 import {loadPlannerSettings,saveCapacityPreference,clearCapacityPreference} from '../services/planner-settings.js';
 import {supabase} from '../../../lib/supabase.js';
@@ -16,7 +17,7 @@ import {executionIntent,executeTaskTransition} from '../services/planner-executi
 const decisionLabel={accepted:'Aceptado',rejected:'Rechazado',rest:'Descanso',closed:'Cerrado'};
 const liveTask=t=>t&&!t.archived_at&&!t.deleted_at&&['todo','in_progress'].includes(t.status);
 
-export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=[],areas=[],contributionRelations,today,profile,refreshKey,runAction,busy,openAgenda}){
+export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=[],areas=[],contributionRelations,today,profile,refreshKey,runAction,busy,openAgenda,dataReady=true,dataError=''}){
  const [capacity,setCapacity]=useState(null);
  const [draft,setDraft]=useState('');
  const [excludedIds,setExcludedIds]=useState([]);
@@ -94,7 +95,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    })();
    return()=>{alive=false;};
  },[profile?.id,zone,day,online,refreshKey,retry]);
- useEffect(()=>{setRestOverride(false);setUndoChange(null);setCapacity(null);setDraft('');setManualFocus('');setExcludedIds([]);setExecutionId(null);setCancelIntent(false);setWindowDraft('');setSlotError('');setChangeText('');setInterpretation(null);},[day]);
+ useEffect(()=>{setPreferredAreaId('');setRestOverride(false);setUndoChange(null);setCapacity(null);setDraft('');setManualFocus('');setExcludedIds([]);setExecutionId(null);setCancelIntent(false);setWindowDraft('');setSlotError('');setChangeText('');setInterpretation(null);},[day]);
  useEffect(()=>{
    let alive=true;setPattern(null);
    if(!online||!zone)return;
@@ -143,7 +144,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
  const execution=tasks.find(t=>t.id===executionId&&liveTask(t))||tasks.find(t=>t.status==='in_progress'&&liveTask(t));
  const todayJournal=journal.filter(row=>dateKeyInTimeZone(new Date(row.occurred_at),zone||'America/Havana')===day);
  const validDraft=draft===''||(/^\d+$/.test(draft)&&Number(draft)<=1440);
- const canSave=online&&planState==='ready'&&!busy;
+ const canSave=dataReady&&online&&planState==='ready'&&!busy;
  const acceptedIds=[plan?.focus_task_id,plan?.next_task_id,plan?.later_task_id].filter(Boolean);
  const save=async(decision)=>{
    if(!canSave)return;
@@ -154,7 +155,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    if(ok&&decision==='rejected'){setManualFocus('');setExcludedIds(ids=>[...ids,...selected.slice(0,1)]);}
  };
  const transition=async(task,action)=>{
-   if(!online||busy||!task?.updated_at)return;
+   if(!dataReady||!online||busy||!task?.updated_at)return;
    const note=['partial','block','cancel','complete'].includes(action)?outcomeNote.trim():null;
    const previous=pendingExecution;
    const intent=previous&&previous.p_task_id===task.id&&previous.p_expected_updated_at===task.updated_at&&previous.p_action===action&&previous.p_note===(note||null)?previous:executionIntent(task,profile.id,action,note);
@@ -221,6 +222,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    }catch(error){setSlotError(error.message||'No se pudo verificar la franja.');}finally{setCheckingSlot(false);}
  };
  const start=task=>{if(task&&plan?.decision==='accepted'&&acceptedIds.includes(task.id))transition(task,'start');};
+ if(!dataReady)return <section className="today-insight-card" aria-label="Propuesta de enfoque"><p role="status">{dataError||'Actualizando los datos del planificador…'}</p></section>;
  return <section className={'today-insight-card'+(concentrated&&execution?' today-planner-focus-mode':'')} aria-label="Propuesta de enfoque" style={{marginBottom:'1rem'}}>
    <div className="today-insight-heading"><div><span className="insight-kicker">PLANIFICADOR · PROPUESTA</span><h2>Una prioridad, dos siguientes</h2></div></div>
    <p className="muted">Lista orientativa; no reserva tiempo ni modifica compromisos de Agenda.</p>
@@ -247,6 +249,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    {plan?.decision==='rest'&&!restOverride?<><p>Descanso registrado. No se propondrán nuevas acciones hasta que decidas retomar.</p><button type="button" className="button" onClick={()=>setRestOverride(true)}>Retomar planificación</button></>:proposal.focus?<><p><strong>Prioridad propuesta: {proposal.focus.task.action}</strong></p><p>{proposal.focus.reason.join(' · ')}</p><details><summary>Los seis criterios de esta recomendación</summary><dl>{Object.entries(proposal.focus.criteria||{}).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl></details>
      {proposal.next.length>0&&<ol aria-label="Siguientes propuestas">{proposal.next.map((item,i)=><li key={item.task.id}>{'Siguiente '+(i+1)+': '+item.task.action+' — '+item.reason.join(' · ')}</li>)}</ol>}
      <button type="button" className="button" disabled={!canSave} onClick={()=>save('accepted')}>Guardar plan propuesto</button>
+     {!execution&&proposal.focus.task.status==='todo'&&!(plan?.decision==='accepted'&&acceptedIds.includes(proposal.focus.task.id))&&<button type="button" className="button" disabled={!online||busy||!proposal.focus.task.updated_at} onClick={()=>transition(proposal.focus.task,'start')}>Empezar esta prioridad sin aceptar el plan completo</button>}
      <button type="button" className="text-button" disabled={!canSave} onClick={()=>save('rejected')}>Rechazar propuesta</button>
      <button type="button" className="text-button" onClick={()=>{setManualFocus('');setExcludedIds(ids=>[...ids,proposal.focus.task.id]);}}>Proponer otra acción</button>
      {!execution&&plan?.decision==='accepted'&&acceptedIds.map(id=>tasks.find(t=>t.id===id)).filter(t=>liveTask(t)&&t.status==='todo').map((task,i)=><button type="button" className="button" key={task.id} disabled={!canSave||!task.updated_at} onClick={()=>start(task)}>{i===0?'Iniciar tarea del plan: ':'Elegir tarea del plan: '}{task.action}</button>)}
@@ -254,6 +257,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    <details><summary>Editar propuesta / Mi día cambió</summary>
      <label>Cuéntame qué cambió <textarea rows={3} maxLength={2000} value={changeText} onChange={event=>{setChangeText(event.target.value);setInterpretation(null);}} placeholder="Por ejemplo: Me quedan 45 minutos"/></label>
      <button type="button" className="button" disabled={!changeText.trim()} onClick={interpret}>Interpretar cambio</button>
+     <PlannerVoiceInput onFile={transcribe} disabled={transcribing||busy}/>
      <label>O selecciona/graba un audio para transcribir aquí <input type="file" accept="audio/*" capture="user" disabled={transcribing||busy} onChange={event=>{const file=event.target.files?.[0];event.target.value='';void transcribe(file);}}/></label>
      <small>Whisper procesa el audio en este dispositivo. No se sube el audio ni se guarda automáticamente el texto.</small>
      {voiceStatus&&<p role="status">{voiceStatus}</p>}

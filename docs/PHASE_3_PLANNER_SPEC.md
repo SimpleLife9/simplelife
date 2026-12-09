@@ -1,20 +1,15 @@
 # SL-03 — Planner and daily cycle
-Baseline: 322534606825d4a343e609df6dbee38810e04a6d. Scope: DEV only; SL-02 closed with hosted HTTPS certification deferred to release. Sources: master annexes 7–19, 34–44, 45–50 and 51–58; roadmap Anexo 142.
-## Contracts
-- Product/UX: Today shows one proposed focus and two next actions, concise reasons and optional details. Starting, changing, rejecting or resting is an explicit user decision. Free text and voice context, optional quick controls; no mandatory daily questionnaire. Execution distinguishes complete, partial, blocked, cancelled; pause/resume and daily summary must preserve evidence. No automatic changes to commitments or protected time.
-- Domain: Task status and calendar reservation status are distinct. A proposal is not a reservation or a task mutation. No blocked, archived, deleted, cancelled or completed task in actionable focus. Confirmed relationships only. Unknown data stays unknown; no invented dependency/energy/balance evidence. No fixed numerical weights approved. Initial provisional ordering is declared task priority, active goal relation, due date, stable ID; not a final priority algorithm. Declared capacity is a filter, not actual free calendar time.
-- Data/security: existing owner-scoped RLS reads; no external provider, secret, production mutation or grant expansion. Future persistence must have versioned owner-scoped schema, idempotency, audit and concurrency tests. Calendar writes must use existing Agenda conflict-aware authenticated writers, with complete recurrence/protected-time snapshot. Do not store private plan content in unencrypted browser storage.
-- Integration: preserve existing Today, Inbox, Agenda and Mi vida flows; reuse confirmed task relationships and existing scheduling service. External ARIA, notification guarantees, shared spaces and full dependency graph remain separate phases. Do not infer actual availability from due dates.
-## Verification matrix
-| Requirement | First slice | Exit evidence still required |
-|---|---|---|
-| Mi vida base reconciliation | inventory existing pages/schema | area, goals/subgoals, projects/milestones, tasks, notes/lists, search, preferences/navigation lifecycle audit |
-| Six criteria, Today 1+2, explanation | read-only shortlist and evidence | real Agenda availability/commitments, dependency/context/balance inputs, calibrated ordering, tests |
-| Plan acceptance/edit/reject | not implemented | persisted versioned plan lifecycle and conflict-safe Agenda proposals |
-| Execution/result/transition | existing complete task flow preserved | pause/resume, partial/block/cancel outcomes, next action/rest, durable evidence |
-| Mi día cambió | declared minutes only, ephemeral | free text/voice, interpretation, clarification, reversible replan |
-| Daily close and learning | not implemented | summary, user preferences, confirmed patterns, persistence and exception tests |
-| Verification/release | unit candidate tests | browser E2E, full CI, persistence and isolation, exact merge evidence |
-## Rollback
-First slice is read-only; revert its commit to restore original Today. No schema or DEV writes in this slice. Subsequent migrations require separate reviewed data and rollback contract.
-Status: OPEN — initial implementation, not phase acceptance.
+Baseline SL-02: 322534606825d4a343e609df6dbee38810e04a6d; DEV only. Roadmap Anexo 142, annexes 3–19, 34–44, 45–58.
+## Implemented scope
+- Mi vida: existing life areas, goals, subgoals, projects, tasks, notes/ideas, lists and confirmed relationships; new real project milestones, owner-scoped personal search and navigation, daily planner settings. No fabricated percentage of achievement. Milestone achievement is user-recorded, not proof of goal attainment.
+- Today: one proposed focus and two alternatives, all six criteria with explicit evidence/unknowns, registered priority, confirmed current reservations, linked goals/projects, declared capacity and area preference. No universal weights. Full list remains available. Existing dashboard respects stored timezone.
+- Daily plan: accepted/rejected/rest/closed decisions with append-only revisions, owner-scoped task references, conflict-safe uniqueness and explicit selection. A person may start directly without accepting the plan. Concentrated mode, pause/resume, complete, partial, blocked, cancelled; atomic execution RPC and journal, stale-write and idempotency checks.
+- Change of day: Spanish text and private local microphone/file input through existing pinned Whisper runtime; conservative interpretation, clarification or authorization; opt-in reversible rearrangement of flexible suggestions, no silent task/commitment writes.
+- Availability: confirmed schedule evidence, materialized series coverage, authoritative IANA expansion of weekly protected blocks, bounded candidates; missing/ambiguous data fails closed. Draft handoff uses existing Agenda server conflict decisions and explicit save. No autonomous crossing of protection.
+- Daily summary: server-side capture at configurable time, opt-in cron every five minutes in DEV, voluntary close, updates same-day changed evidence without locking app, 14 recent persisted summaries. Finished events/occurrences are recorded states, not inferred attendance.
+- Pattern learning: repeated accepted declared capacities, minimum five separate days and consistency check; explicit use, confirm, dismiss and clear. Preference never treated as verified actual availability.
+## Scope boundaries
+Full dependency graph (SL-05), habits (SL-04), advanced progress/evidence (SL-06), external ARIA (SL-10), background notifications and native delivery (SL-09/12), account lifecycle (SL-13), release certification (SL-14) remain separate. Local interpretation deliberately does not invent unavailable semantic context. Clock-based summaries use the stored timezone and same-day state; cross-midnight work is recorded on its actual date. No external provider, no PROD changes.
+## Evidence gates
+DEV migrations 20261209214437, 20261209214440, 20261209215051, 20261209215809. Four transaction tests: daily-plan, planner-execution, planner-summary-search, planner-milestones-patterns. All executed against hosted DEV and rolled back fixture rows; no real users modified. CI includes them and browser/PWA/unit/Agenda regressions. PR exact Preview must match its head and app assets, and PWA must use that verified URL.
+Status: candidate pending final exact-SHA CI and integration; not yet certified as closed.

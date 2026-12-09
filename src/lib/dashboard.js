@@ -10,12 +10,12 @@ function shiftDateKey(value, days) {
   return [date.getUTCFullYear(), String(date.getUTCMonth() + 1).padStart(2, '0'), String(date.getUTCDate()).padStart(2, '0')].join('-');
 }
 
-function dateKeyInHavana(value) {
+function dateKeyInZone(value,timeZone='America/Havana') {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Havana', year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(date);
 }
 
@@ -47,6 +47,8 @@ export function buildDashboardSnapshot({
   projects = [],
   contributionRelations = [],
   taskProjectLinks = [],
+  projectMilestones = [],
+  timeZone='America/Havana',
   today,
 }) {
   const allTasks = tasks.filter((task) => task && !task.deleted_at);
@@ -68,7 +70,7 @@ export function buildDashboardSnapshot({
   const completedSince = shiftDateKey(today, -6);
   const completedThisWeek = allTasks.filter((task) => task.status === 'completed' && task.completed_at)
     .filter((task) => {
-      const completedDate = dateKeyInHavana(task.completed_at);
+      const completedDate = dateKeyInZone(task.completed_at,timeZone);
       return completedDate >= completedSince && completedDate <= today;
     }).length;
 
@@ -102,6 +104,7 @@ export function buildDashboardSnapshot({
 
   const nextWeek = shiftDateKey(today, 7);
   const milestones = [
+    ...projectMilestones.filter(m=>m.status==='todo'&&m.target_date&&m.target_date<=nextWeek&&activeProjects.some(p=>p.id===m.project_id)).map(m=>({id:'milestone-'+m.id,title:m.title,kind:'Hito de proyecto',targetDate:m.target_date})),
     ...activeGoals.filter((goal) => goal.target_date && goal.target_date <= nextWeek && goal.status === 'active')
       .map((goal) => ({ id: `goal-${goal.id}`, title: goal.title, kind: 'Meta', targetDate: goal.target_date })),
     ...activeProjects.filter((project) => project.target_date && project.target_date <= nextWeek)

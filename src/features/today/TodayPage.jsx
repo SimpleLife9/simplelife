@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useEffect,useMemo,useState } from 'react';
 import { supabase } from '../../lib/supabase.js';
 import { buildDashboardSnapshot } from '../../lib/dashboard.js';
-import { todayInHavana, formatDate, formatDuration } from '../../lib/date-time.js';
+import { dateKeyInTimeZone, formatDate, formatDuration } from '../../lib/date-time.js';
 import { useRows } from '../../shared/hooks/useRows.js';
 import { PlannerFocus } from './components/PlannerFocus.jsx';
 import { TaskRow } from './components/TaskRow.jsx';
@@ -19,10 +19,14 @@ export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage,
   const { rows: contributionRelations, loading: relationsLoading, localError: relationsError } = useRows('contribution_relation', profile, refreshKey);
   const { rows: taskProjectLinks, loading: projectLinksLoading, localError: projectLinksError } = useRows('task_project_link', profile, refreshKey);
   const {rows:areas,loading:areasLoading,localError:areasError}=useRows('life_area',profile,refreshKey,query=>query.is('deleted_at',null));
-  const today = todayInHavana();
+  const {rows:projectMilestones,localError:milestoneError}=useRows('project_milestone',profile,refreshKey,query=>query.eq('owner_user_id',profile.id));
+  const [timeZone,setTimeZone]=useState('America/Havana');
+  const [clock,setClock]=useState(()=>Date.now());
+  useEffect(()=>{let alive=true;setTimeZone('America/Havana');if(!profile.offlineOnly)supabase.from('user_preference').select('time_zone').eq('user_id',profile.id).maybeSingle().then(({data,error})=>{if(!alive||error||!data?.time_zone)return;try{dateKeyInTimeZone(new Date(),data.time_zone);setTimeZone(data.time_zone);}catch{}});const timer=setInterval(()=>setClock(Date.now()),30000);return()=>{alive=false;clearInterval(timer);};},[profile.id,profile.offlineOnly,refreshKey]);
+  const today = dateKeyInTimeZone(new Date(clock),timeZone);
   const snapshot = useMemo(() => buildDashboardSnapshot({
-    tasks, goals, subgoals, projects, contributionRelations, taskProjectLinks, today,
-  }), [tasks, goals, subgoals, projects, contributionRelations, taskProjectLinks, today]);
+    tasks, goals, subgoals, projects, contributionRelations, taskProjectLinks, projectMilestones, today,timeZone,
+  }), [tasks, goals, subgoals, projects, contributionRelations, taskProjectLinks, projectMilestones,today,timeZone]);
   const insightLoading = areasLoading || goalsLoading || subgoalsLoading || projectsLoading || relationsLoading || projectLinksLoading;
   const insightError = [areasError,goalsError, subgoalsError, projectsError, relationsError, projectLinksError].filter(Boolean).join(' · ');
   const openTasksPage = () => { setMorePage('tasks'); setActivePage('more'); };
@@ -66,7 +70,7 @@ export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage,
       </div>
     </div>
 
-    {!loading && !localError && !insightLoading && !insightError && !profile.offlineOnly && <PlannerFocus key={profile.id + today} tasks={tasks} goals={goals} subgoals={subgoals} projects={projects} taskProjectLinks={taskProjectLinks} areas={areas} contributionRelations={contributionRelations} today={today} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} openAgenda={openPlannerAgenda} />}
+    {!profile.offlineOnly && <PlannerFocus key={profile.id} dataReady={!loading&&!localError&&!insightLoading&&!insightError} dataError={localError||insightError} tasks={tasks} goals={goals} subgoals={subgoals} projects={projects} taskProjectLinks={taskProjectLinks} areas={areas} contributionRelations={contributionRelations} today={today} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} openAgenda={openPlannerAgenda} />}
 
     <div className="today-insight-grid">
       <section className="today-insight-card today-progress-card" aria-label="Avance real de metas y proyectos">
@@ -102,6 +106,7 @@ export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage,
           <strong>Necesitan desbloqueo</strong>
           {snapshot.blockedTasks.slice(0, 2).map((task) => <div className="today-watch-row" key={task.id}><span>{task.action}</span><small>Bloqueada</small></div>)}
         </div>}
+        {milestoneError&&<p className="muted">No se pudieron verificar los hitos de proyectos.</p>}
         {snapshot.milestones.length > 0 && <div className="today-watch-group">
           <strong>Próximos hitos</strong>
           {snapshot.milestones.slice(0, 3).map((item) => <div className="today-watch-row" key={item.id}>
