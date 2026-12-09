@@ -52,7 +52,7 @@ const preference = {
 async function mockSupabaseSession(page, initialData = {}) {
   const dailyPlanDecisions = [];
   const executionEvents = [];
-  const phase4Rows=Object.fromEntries(['habit','habit_revision','habit_log','habit_goal_link','workout_exercise','workout_routine','workout_routine_item','workout_session','workout_session_exercise','workout_set_log'].map(t=>[t,[...(initialData[t]||[])]]));
+  const phase4Rows=Object.fromEntries(['habit','habit_revision','habit_log','habit_goal_link','habit_pattern_feedback','workout_exercise','workout_routine','workout_routine_item','workout_session','workout_session_exercise','workout_set_log'].map(t=>[t,[...(initialData[t]||[])]]));
   const milestoneRows=[...(initialData.projectMilestones||[])];
   let plannerSetting=null;
   const insertedTasks = [];
