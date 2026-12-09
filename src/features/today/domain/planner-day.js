@@ -24,3 +24,34 @@ export function summarizeDay(tasks,day,zone='America/Havana'){
  const active=rows.filter(visible).filter(x=>!['completed','cancelled'].includes(x.status));
  return {completed:completed.length,partialOpen:active.filter(x=>x.completion_outcome==='partial_progress').length,blocked:active.filter(x=>x.status==='blocked').length,pending:active.length};
 }
+
+/** Find a contiguous free candidate inside a user-declared window, never a reservation.
+ * Fail closed for unresolved recurring/weekly data, invalid timestamps or an incomplete query.
+ */
+export function suggestNextSlot({events=[],occurrences=[],schedules=[],blocks=[],day,zone='America/Havana',now=Date.now(),windowMinutes,durationMinutes,incomplete=false}){
+ if(!Number.isInteger(windowMinutes)||windowMinutes<1||windowMinutes>1440||!Number.isInteger(durationMinutes)||durationMinutes<1||durationMinutes>windowMinutes)return null;
+ const evidence=agendaDayEvidence({events,occurrences,schedules,blocks,day,zone,now,incomplete});
+ if(evidence.unresolved)return null;
+ const start=Math.ceil(now/60000)*60000, end=now+windowMinutes*60000, duration=durationMinutes*60000;
+ if(!Number.isFinite(start)||dateKeyInTimeZone(new Date(start),zone)!==day)return null;
+ const active=[...events.filter(x=>visible(x)&&['confirmed','proposed','preparing'].includes(x.event_status)),...schedules.filter(x=>['proposed','confirmed'].includes(x.schedule_status)),...blocks.filter(visible)];
+ const intervals=[];
+ for(const row of active){
+   if(row.temporal_kind==='all_day'){
+     if(overlapsDay(row,day,zone))return null;
+     continue;
+   }
+   const a=Date.parse(row.starts_at), b=Date.parse(row.ends_at);
+   if(!Number.isFinite(a)||!Number.isFinite(b)||b<=a)return null;
+   if(a<end&&b>start)intervals.push([a,b]);
+ }
+ intervals.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ let cursor=start;
+ for(const [a,b] of intervals){
+   if(cursor+duration<=a)break;
+   if(b>cursor)cursor=Math.ceil(b/60000)*60000;
+ }
+ const finish=cursor+duration;
+ if(finish>end||dateKeyInTimeZone(new Date(finish-1),zone)!==day)return null;
+ return {startsAt:new Date(cursor).toISOString(),endsAt:new Date(finish).toISOString(),durationMinutes};
+}
