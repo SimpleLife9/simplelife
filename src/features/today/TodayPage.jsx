@@ -18,12 +18,13 @@ export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage,
   const { rows: projects, loading: projectsLoading, localError: projectsError } = useRows('project', profile, refreshKey, (query) => query.is('deleted_at', null));
   const { rows: contributionRelations, loading: relationsLoading, localError: relationsError } = useRows('contribution_relation', profile, refreshKey);
   const { rows: taskProjectLinks, loading: projectLinksLoading, localError: projectLinksError } = useRows('task_project_link', profile, refreshKey);
+  const {rows:areas,loading:areasLoading,localError:areasError}=useRows('life_area',profile,refreshKey,query=>query.is('deleted_at',null));
   const today = todayInHavana();
   const snapshot = useMemo(() => buildDashboardSnapshot({
     tasks, goals, subgoals, projects, contributionRelations, taskProjectLinks, today,
   }), [tasks, goals, subgoals, projects, contributionRelations, taskProjectLinks, today]);
-  const insightLoading = goalsLoading || subgoalsLoading || projectsLoading || relationsLoading || projectLinksLoading;
-  const insightError = [goalsError, subgoalsError, projectsError, relationsError, projectLinksError].filter(Boolean).join(' · ');
+  const insightLoading = areasLoading || goalsLoading || subgoalsLoading || projectsLoading || relationsLoading || projectLinksLoading;
+  const insightError = [areasError,goalsError, subgoalsError, projectsError, relationsError, projectLinksError].filter(Boolean).join(' · ');
   const openTasksPage = () => { setMorePage('tasks'); setActivePage('more'); };
 
   const completeTask = (task) => runAction(
@@ -65,7 +66,7 @@ export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage,
       </div>
     </div>
 
-    {!loading && !localError && !insightLoading && !insightError && !profile.offlineOnly && <PlannerFocus key={profile.id + today} tasks={tasks} goals={goals} subgoals={subgoals} contributionRelations={contributionRelations} today={today} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} openAgenda={openPlannerAgenda} />}
+    {!loading && !localError && !insightLoading && !insightError && !profile.offlineOnly && <PlannerFocus key={profile.id + today} tasks={tasks} goals={goals} subgoals={subgoals} projects={projects} taskProjectLinks={taskProjectLinks} areas={areas} contributionRelations={contributionRelations} today={today} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} openAgenda={openPlannerAgenda} />}
 
     <div className="today-insight-grid">
       <section className="today-insight-card today-progress-card" aria-label="Avance real de metas y proyectos">

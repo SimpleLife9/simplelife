@@ -177,7 +177,8 @@ export function GoalsPage({ profile, refreshKey, runAction, busy, initialRecord 
 
         {loading && activeView === 'areas' ? <p className="muted">Cargando áreas…</p> : localError && activeView === 'areas' ? <div className="form-error">{localError}</div> : <>
           {recordFilter&&<p>Resultado de búsqueda <button type="button" className="text-button" onClick={()=>setRecordFilter(null)}>Mostrar todos</button></p>}
-          {activeView === 'areas' && (areas.length ? <div className="area-grid">{areas.filter(a=>!recordFilter||a.id===recordFilter).map((area, areaIndex) => {
+          {activeView === 'areas' && (areas.length ? <div className="area-grid">{areas.map((area, areaIndex) => {
+            if(recordFilter&&area.id!==recordFilter)return null;
             const areaGoals = goals.filter((goal) => goal.life_area_id === area.id);
             return <div className="area-card" key={area.id}>
               <div className="area-card-top"><span className="area-symbol">◎</span><span className="area-count">Posición {areaIndex + 1} de {areas.length}</span></div>

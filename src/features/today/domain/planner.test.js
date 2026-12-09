@@ -25,3 +25,11 @@ test('does not mutate inputs or invent unavailable criteria',()=>{
  const input=Object.freeze(task('a'));const p=proposeFocus({tasks:Object.freeze([input])});
  assert.equal(p.focus.task,input);assert.match(p.limitations.join(' '),/no se infieren/);
 });
+
+test('confirmed current reservation, confirmed project impact, selected area and criteria are explicit',()=>{
+ const tasks=[task('a',{priority:1}),task('b',{priority:3}),task('c',{priority:2})];
+ const now=Date.parse('2026-12-09T12:00:00Z');
+ const p=proposeFocus({tasks,today:'2026-12-09',now,schedules:[{task_id:'b',schedule_status:'confirmed',starts_at:'2026-12-09T11:00:00Z',ends_at:'2026-12-09T13:00:00Z'}],goals:[{id:'g',status:'active',life_area_id:'area'}],projects:[{id:'p',status:'active'}],taskProjectLinks:[{task_id:'c',project_id:'p'}],contributionRelations:[{project_id:'p',goal_id:'g',relation_status:'confirmed'}],preferredAreaId:'area'});
+ assert.equal(p.focus.task.id,'b');assert.equal(Object.keys(p.focus.criteria).length,6);
+ assert.ok(p.next.find(x=>x.task.id==='c').criteria.equilibrio.includes('explícitamente'));
+});
