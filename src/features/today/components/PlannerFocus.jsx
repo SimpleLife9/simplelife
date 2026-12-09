@@ -1,8 +1,9 @@
 import {useEffect,useMemo,useState} from 'react';
 import {supabase} from '../../../lib/supabase.js';
+import {formatInstantInTimeZone} from '../../agenda/domain/temporal.js';
 import {dateKeyInTimeZone} from '../../../lib/date-time.js';
 import {proposeFocus} from '../domain/planner.js';
-import {agendaDayEvidence,summarizeDay} from '../domain/planner-day.js';
+import {agendaDayEvidence,summarizeDay,suggestNextSlot} from '../domain/planner-day.js';
 import {loadDailyPlan,dailyPlanIntent,appendDailyPlan} from '../services/daily-plan.js';
 import {executeTaskTransition} from '../services/planner-execution.js';
 
@@ -24,6 +25,9 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
  const [cancelIntent,setCancelIntent]=useState(false);
  const [manualFocus,setManualFocus]=useState('');
  const [retry,setRetry]=useState(0);
+ const [windowDraft,setWindowDraft]=useState('');
+ const [slotError,setSlotError]=useState('');
+ const [checkingSlot,setCheckingSlot]=useState(false);
  const day=zone?dateKeyInTimeZone(new Date(now),zone):today;
  useEffect(()=>{
    const change=()=>setOnline(globalThis.navigator?.onLine!==false);
@@ -66,7 +70,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    })();
    return()=>{alive=false;};
  },[profile?.id,zone,day,online,refreshKey,retry]);
- useEffect(()=>{setCapacity(null);setDraft('');setManualFocus('');setExcludedIds([]);setExecutionId(null);setCancelIntent(false);},[day]);
+ useEffect(()=>{setCapacity(null);setDraft('');setManualFocus('');setExcludedIds([]);setExecutionId(null);setCancelIntent(false);setWindowDraft('');setSlotError('');},[day]);
  const excluded=useMemo(()=>[...excludedIds,...(plan?.decision==='rejected'&&plan.focus_task_id?[plan.focus_task_id]:[])],[excludedIds,plan]);
  const proposal=useMemo(()=>{
    const base=proposeFocus({tasks,goals,subgoals,contributionRelations,today:day,capacityMinutes:capacity,excludedIds:excluded.filter(id=>id!==manualFocus)});
@@ -80,6 +84,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    return {...base,focus:first.focus,next,remainingMinutes:capacity===null?null:first.remainingMinutes-next.reduce((n,x)=>n+x.minutes,0)};
  },[tasks,goals,subgoals,contributionRelations,day,capacity,excluded,manualFocus]);
  const evidence=useMemo(()=>agenda&&zone?agendaDayEvidence({...agenda,day,zone,now}):null,[agenda,day,zone,now]);
+ const slot=useMemo(()=>agenda&&zone&&windowDraft&&proposal.focus?suggestNextSlot({...agenda,day,zone,now,windowMinutes:Number(windowDraft),durationMinutes:proposal.focus.minutes}):null,[agenda,zone,day,now,windowDraft,proposal.focus]);
  const summary=useMemo(()=>summarizeDay(tasks,day,zone||'America/Havana'),[tasks,day,zone]);
  const execution=tasks.find(t=>t.id===executionId&&liveTask(t))||tasks.find(t=>t.status==='in_progress'&&liveTask(t));
  const validDraft=draft===''||(/^\d+$/.test(draft)&&Number(draft)<=1440);
@@ -98,6 +103,17 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    const ok=await runAction(()=>executeTaskTransition(supabase,task,profile.id,action),'Estado de tarea actualizado.');
    if(ok){setExecutionId(action==='start'?task.id:null);setCancelIntent(false);}
  };
+ const verifySlot=async()=>{
+   if(!slot||!online||checkingSlot||!proposal.focus||!zone)return;
+   setCheckingSlot(true);setSlotError('');
+   try{
+     const start=formatInstantInTimeZone(slot.startsAt,zone).slice(0,16);
+     const end=formatInstantInTimeZone(slot.endsAt,zone).slice(0,16);
+     const response=await supabase.functions.invoke('agenda-time-resolve',{body:{timeZone:zone,start:{localDateTime:start,disambiguation:'earlier',gapStrategy:'reject'},end:{localDateTime:end,disambiguation:'earlier',gapStrategy:'reject'}}});
+     if(response.error||response.data?.authoritative!==true||Date.parse(response.data.startsAt)!==Date.parse(slot.startsAt)||Date.parse(response.data.endsAt)!==Date.parse(slot.endsAt))throw new Error('No se pudo confirmar la equivalencia horaria; revisa Agenda.');
+     openAgenda({ownerId:profile.id,taskId:proposal.focus.task.id,timeZone:zone,startsAt:slot.startsAt,endsAt:slot.endsAt});
+   }catch(error){setSlotError(error.message||'No se pudo verificar la franja.');}finally{setCheckingSlot(false);}
+ };
  const start=task=>{if(task&&plan?.decision==='accepted'&&acceptedIds.includes(task.id))transition(task,'start');};
  return <section className="today-insight-card" aria-label="Propuesta de enfoque" style={{marginBottom:'1rem'}}>
    <div className="today-insight-heading"><div><span className="insight-kicker">PLANIFICADOR · PROPUESTA</span><h2>Una prioridad, dos siguientes</h2></div></div>
@@ -107,7 +123,7 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    {!online&&<p className="muted">Sin conexión: las decisiones no se guardan.</p>}
    {plan&&<p><strong>Última decisión: {decisionLabel[plan.decision]} · revisión {plan.revision}</strong>{plan.decision==='accepted'&&acceptedIds.length>0&&<span> · {acceptedIds.map(id=>tasks.find(t=>t.id===id)?.action||'Tarea ya no disponible').join(' / ')}</span>}</p>}
    {evidence?<p>Agenda hoy: {evidence.commitments} compromisos · {evidence.reservations} reservas · {evidence.protectedBlocks} bloques únicos. {evidence.occupied?'Hay tiempo ocupado ahora. ':''}{evidence.unresolved?'Existen recurrencias o datos incompletos; disponibilidad sin certificar.':''}</p>:<p className="muted">{agendaError||'Consultando Agenda…'}</p>}
-   <button type="button" className="text-button" onClick={openAgenda}>Revisar y reservar en Agenda →</button>
+   <button type="button" className="text-button" onClick={()=>openAgenda()}>Revisar y reservar en Agenda →</button>
    {execution?<section aria-label="Modo de ejecución">
      <h3>En ejecución: {execution.action}</h3>
      <p>{execution.description||'Resultado esperado: realizar la acción indicada.'}</p>
@@ -136,6 +152,11 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
      <p className="muted">Las tareas sin duración quedan fuera cuando indicas tiempo disponible. No se modifica ninguna tarea.</p>
      {capacity!==null&&<p>Tiempo declarado: {capacity} min · sin asignar: {proposal.remainingMinutes} min</p>}
      <button type="button" className="text-button" onClick={()=>{setCapacity(null);setDraft('');setExcludedIds([]);setManualFocus('');}}>Restablecer propuesta</button>
+   </details>
+   <details><summary>Buscar franja para la prioridad</summary>
+     <label>Disponibilidad continua desde ahora (minutos) <input type="number" min="1" max="1440" step="1" value={windowDraft} onChange={event=>{setWindowDraft(event.target.value);setSlotError('');}}/></label>
+     {slot?<><p>Franja candidata: {formatInstantInTimeZone(slot.startsAt,zone).slice(11,16)} – {formatInstantInTimeZone(slot.endsAt,zone).slice(11,16)} ({zone}). No se ha creado una reserva.</p><button type="button" className="button" disabled={!online||busy||checkingSlot} onClick={verifySlot}>{checkingSlot?'Verificando horario…':'Revisar franja en Agenda'}</button></>:<p className="muted">No hay una franja verificable con los datos actuales. Si hay recurrencias o bloques semanales, revisa Agenda directamente.</p>}
+     {slotError&&<p className="form-error">{slotError}</p>}
    </details>
    <details><summary>Resumen del día</summary><p>Completadas hoy: {summary.completed}. Estado actual: {summary.partialOpen} con avance parcial, {summary.blocked} bloqueadas, {summary.pending} pendientes.</p><p className="muted">Los avances parciales y bloqueos son el estado actual, no un historial diario. Cerrar no cancela tareas ni bloquea la aplicación.</p><button type="button" className="button" disabled={!canSave} onClick={()=>save('closed')}>Terminé por hoy</button></details>
    <button type="button" className="text-button" disabled={!canSave} onClick={()=>save('rest')}>Registrar descanso</button>
