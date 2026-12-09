@@ -51,6 +51,7 @@ const preference = {
 
 async function mockSupabaseSession(page, initialData = {}) {
   const dailyPlanDecisions = [];
+  const executionEvents = [];
   const insertedTasks = [];
   const updatedTasks = [];
   const calendarEvents = [...(initialData.calendarEvents || [])];
@@ -349,6 +350,23 @@ async function mockSupabaseSession(page, initialData = {}) {
       Object.assign(row, payload); updatedSubgoals.push({ id: row.id, ...payload });
       await json(200, [{ id: row.id }], { 'content-range': '0-0/*' });
       return;
+    }
+
+    if (url.pathname === '/rest/v1/planner_execution_event' && method === 'GET') {
+      await json(200,executionEvents.filter(row=>row.owner_user_id===profile.id));return;
+    }
+    if (url.pathname === '/rest/v1/rpc/record_planner_execution' && method === 'POST') {
+      const payload=request.postDataJSON();
+      const task=taskRows.find(row=>row.id===payload.p_task_id&&row.owner_user_id===profile.id);
+      const prior=executionEvents.find(row=>row.id===payload.p_event_id);
+      if(prior){await json(200,prior.id);return;}
+      if(!task||task.updated_at!==payload.p_expected_updated_at){await json(409,{code:'40001',message:'Task changed'});return;}
+      const statuses={start:'in_progress',pause:'todo',partial:'todo',block:'blocked',cancel:'cancelled',complete:'completed'};
+      const outcomes={partial:'partial_progress',block:'blocked',cancel:'no_longer_applicable',complete:'complete'};
+      const at=new Date().toISOString();
+      Object.assign(task,{status:statuses[payload.p_action],completion_outcome:outcomes[payload.p_action]??task.completion_outcome??null,completed_at:payload.p_action==='complete'?at:null,updated_at:at});
+      executionEvents.push({id:payload.p_event_id,task_id:task.id,owner_user_id:profile.id,action:payload.p_action,note:payload.p_note,occurred_at:at});
+      await json(200,payload.p_event_id);return;
     }
 
     if (url.pathname === '/rest/v1/daily_plan_decision' && method === 'GET') {
