@@ -97,12 +97,14 @@ function normalizeTaskScheduleEventDecisions(
  * same owner advisory transaction lock used by TaskSchedule and Protected Time.
  */
 export async function assessOwnerEventTaskScheduleConflicts({
+  supabase,
   supabaseAdmin,
   ownerProfileId,
   event,
   suppliedDecisions,
   now,
 }: {
+  supabase: AdminClient;
   supabaseAdmin: AdminClient;
   ownerProfileId: string;
   event: EventRecord;
@@ -121,7 +123,7 @@ export async function assessOwnerEventTaskScheduleConflicts({
 }> {
   let calendarTimeZone = DEFAULT_AGENDA_TIME_ZONE;
   if (event.temporal_kind === "all_day") {
-    const preference = await supabaseAdmin
+    const preference = await supabase
       .from("user_preference")
       .select("time_zone")
       .eq("user_id", ownerProfileId)

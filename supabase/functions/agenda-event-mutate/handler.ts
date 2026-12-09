@@ -344,6 +344,7 @@ export async function handleRequest(
         ? requestedTaskScheduleDecisions
         : retainTaskScheduleConsent ? priorTaskScheduleInputs : [];
       let taskScheduleAssessment = await assessOwnerEventTaskScheduleConflicts({
+        supabase: ctx.supabase,
         supabaseAdmin: ctx.supabaseAdmin,
         ownerProfileId: profile.profileId,
         event: candidateRecord,
@@ -363,6 +364,7 @@ export async function handleRequest(
         });
         taskScheduleDecisionInputs = reusable;
         taskScheduleAssessment = await assessOwnerEventTaskScheduleConflicts({
+          supabase: ctx.supabase,
           supabaseAdmin: ctx.supabaseAdmin,
           ownerProfileId: profile.profileId,
           event: candidateRecord,
@@ -479,6 +481,7 @@ export async function handleRequest(
       const retainExistingConsent = input.taskScheduleDecisions === undefined;
       let decisionInputs = retainExistingConsent ? priorInputs : requestedTaskScheduleDecisions;
       let assessment = await assessOwnerEventTaskScheduleConflicts({
+        supabase: ctx.supabase,
         supabaseAdmin: ctx.supabaseAdmin,
         ownerProfileId: profile.profileId,
         event: currentResult.data,
@@ -502,6 +505,7 @@ export async function handleRequest(
         });
         decisionInputs = reusable;
         assessment = await assessOwnerEventTaskScheduleConflicts({
+          supabase: ctx.supabase,
           supabaseAdmin: ctx.supabaseAdmin,
           ownerProfileId: profile.profileId,
           event: currentResult.data,

@@ -192,6 +192,7 @@ export async function handleRequest(
       }, 409);
     }
     const taskScheduleAssessment = await assessOwnerEventTaskScheduleConflicts({
+      supabase: ctx.supabase,
       supabaseAdmin: ctx.supabaseAdmin,
       ownerProfileId: profile.profileId,
       event: candidateRecord,
