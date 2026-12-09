@@ -151,7 +151,7 @@ function ConflictDialog({ conflict, choices, setChoices, onSave, onClose, busy }
   );
 }
 
-export function TaskSchedulePage({ profile, refreshKey, runAction, busy }) {
+export function TaskSchedulePage({ profile, refreshKey, runAction, busy, plannerDraft, consumePlannerDraft }) {
   const [tasks, setTasks] = useState([]);
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -245,6 +245,22 @@ export function TaskSchedulePage({ profile, refreshKey, runAction, busy }) {
     void load();
     return () => { alive = false; };
   }, [profile?.id, refreshKey]);
+
+  // Prefill only. The existing server writer and conflict decisions remain mandatory.
+  useEffect(() => {
+    if (!plannerDraft || loading || localError) return;
+    if (plannerDraft.ownerId === profile?.id && plannerDraft.timeZone === timeZone
+      && tasks.some(task => task.id === plannerDraft.taskId && ['todo','in_progress'].includes(task.status))
+      && Date.parse(plannerDraft.endsAt) > Date.parse(plannerDraft.startsAt)
+      && Date.parse(plannerDraft.startsAt) >= Date.now() - 60000) {
+      setEditingSchedule(null);
+      setPendingKey(null);
+      setSelectedTaskId(plannerDraft.taskId);
+      setStartLocalDateTime(formatLocalInput(plannerDraft.startsAt,timeZone));
+      setEndLocalDateTime(formatLocalInput(plannerDraft.endsAt,timeZone));
+    }
+    consumePlannerDraft?.();
+  }, [plannerDraft,loading,localError,tasks,timeZone,profile?.id,consumePlannerDraft]);
 
   const taskById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
   const activeSchedules = schedules.filter((item) => ACTIVE_STATUSES.includes(item.schedule_status));
