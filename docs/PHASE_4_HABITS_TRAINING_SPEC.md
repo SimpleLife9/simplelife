@@ -6,3 +6,6 @@ Training: exercise catalog, reusable routine, muscle groups, sessions, exercise 
 Privacy: RLS on all tables, minimum grants, no anonymous access, no external health integration, no production change. No private data in plaintext offline storage. Notifications delivery belongs to SL-09. User choice for inference and protected time.
 ## First slice
 Habit CRUD lifecycle (retire, never delete history), snapshots and corrected daily observations, 7/30 day factual counts and streaks, navigation, SQL and domain tests. DEV migration 20261209222222 tested transactionally before applying. Pending exact CI and browser tests, goal relations, Today/Agenda integration, pattern feedback, full training module and final acceptance. Status OPEN.
+
+## Second slice
+DEV migration 20261209222547: six private workout tables, exercise snapshots, reusable routines, actual sessions, set revisions and explicit completion/cancellation. First training UI and exercise history with kg/lb normalization, separate unknown/bodyweight sets. SQL transaction tested before apply. Pending routine lifecycle/atomic reuse, historical correction policy after finalization, complete habit/goal/Today integration, paginated history and browser acceptance. Status OPEN.
