@@ -65,7 +65,7 @@ export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage,
       </div>
     </div>
 
-    {!loading && !localError && !insightLoading && !insightError && !profile.offlineOnly && <PlannerFocus key={profile.id + today} tasks={tasks} goals={goals} subgoals={subgoals} contributionRelations={contributionRelations} today={today} />}
+    {!loading && !localError && !insightLoading && !insightError && !profile.offlineOnly && <PlannerFocus key={profile.id + today} tasks={tasks} goals={goals} subgoals={subgoals} contributionRelations={contributionRelations} today={today} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} openAgenda={() => setActivePage('agenda')} />}
 
     <div className="today-insight-grid">
       <section className="today-insight-card today-progress-card" aria-label="Avance real de metas y proyectos">
