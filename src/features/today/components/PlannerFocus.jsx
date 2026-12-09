@@ -5,6 +5,8 @@ import {dateKeyInTimeZone} from '../../../lib/date-time.js';
 import {proposeFocus} from '../domain/planner.js';
 import {agendaDayEvidence,summarizeDay,suggestNextSlot} from '../domain/planner-day.js';
 import {loadDailyPlan,dailyPlanIntent,appendDailyPlan} from '../services/daily-plan.js';
+import {interpretDayChange,suggestCapacityPattern} from '../domain/planner-context.js';
+import {transcribeLocalVoiceFile} from '../../inbox/domain/local-voice-transcription.js';
 import {executeTaskTransition} from '../services/planner-execution.js';
 
 const decisionLabel={accepted:'Aceptado',rejected:'Rechazado',rest:'Descanso',closed:'Cerrado'};
@@ -28,6 +30,11 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
  const [windowDraft,setWindowDraft]=useState('');
  const [slotError,setSlotError]=useState('');
  const [checkingSlot,setCheckingSlot]=useState(false);
+ const [changeText,setChangeText]=useState('');
+ const [interpretation,setInterpretation]=useState(null);
+ const [transcribing,setTranscribing]=useState(false);
+ const [voiceStatus,setVoiceStatus]=useState('');
+ const [pattern,setPattern]=useState(null);
  const day=zone?dateKeyInTimeZone(new Date(now),zone):today;
  useEffect(()=>{
    const change=()=>setOnline(globalThis.navigator?.onLine!==false);
@@ -70,7 +77,18 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    })();
    return()=>{alive=false;};
  },[profile?.id,zone,day,online,refreshKey,retry]);
- useEffect(()=>{setCapacity(null);setDraft('');setManualFocus('');setExcludedIds([]);setExecutionId(null);setCancelIntent(false);setWindowDraft('');setSlotError('');},[day]);
+ useEffect(()=>{setCapacity(null);setDraft('');setManualFocus('');setExcludedIds([]);setExecutionId(null);setCancelIntent(false);setWindowDraft('');setSlotError('');setChangeText('');setInterpretation(null);},[day]);
+ useEffect(()=>{
+   let alive=true;setPattern(null);
+   if(!online||!zone)return;
+   (async()=>{
+     try{
+       const {data,error}=await supabase.from('daily_plan_decision').select('plan_date,revision,decision,capacity_minutes').eq('owner_user_id',profile.id).lt('plan_date',day).order('plan_date',{ascending:false}).order('revision',{ascending:false}).limit(200);
+       if(!error&&Array.isArray(data)&&alive)setPattern(suggestCapacityPattern(data));
+     }catch{/* no history hypothesis on missing data */}
+   })();
+   return()=>{alive=false;};
+ },[profile?.id,zone,day,online,refreshKey]);
  const excluded=useMemo(()=>[...excludedIds,...(plan?.decision==='rejected'&&plan.focus_task_id?[plan.focus_task_id]:[])],[excludedIds,plan]);
  const proposal=useMemo(()=>{
    const base=proposeFocus({tasks,goals,subgoals,contributionRelations,today:day,capacityMinutes:capacity,excludedIds:excluded.filter(id=>id!==manualFocus)});
@@ -102,6 +120,21 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
    if(!online||busy||!task?.updated_at)return;
    const ok=await runAction(()=>executeTaskTransition(supabase,task,profile.id,action),'Estado de tarea actualizado.');
    if(ok){setExecutionId(action==='start'?task.id:null);setCancelIntent(false);}
+ };
+ const interpret=()=>setInterpretation(interpretDayChange(changeText));
+ const applyInterpretation=()=>{
+   if(!['capacity','rest'].includes(interpretation?.kind))return;
+   setCapacity(interpretation.minutes);setDraft(String(interpretation.minutes));setExcludedIds([]);setManualFocus('');
+ };
+ const transcribe=async(file)=>{
+   if(!file||transcribing)return;
+   setTranscribing(true);setVoiceStatus('Preparando audio local…');
+   try{
+     const result=await transcribeLocalVoiceFile(file,{onStatus:setVoiceStatus});
+     if(!result.text.trim())throw new Error('No se reconoció texto.');
+     setChangeText(result.text.slice(0,2000));setInterpretation(null);setVoiceStatus('Texto reconocido. Revísalo antes de interpretarlo.');
+   }catch(error){setVoiceStatus(error?.message||'No se pudo transcribir el audio localmente.');}
+   finally{setTranscribing(false);}
  };
  const verifySlot=async()=>{
    if(!slot||!online||checkingSlot||!proposal.focus||!zone)return;
@@ -144,6 +177,13 @@ export function PlannerFocus({tasks,goals,subgoals,contributionRelations,today,p
      {!execution&&plan?.decision==='accepted'&&acceptedIds.map(id=>tasks.find(t=>t.id===id)).filter(t=>liveTask(t)&&t.status==='todo').map((task,i)=><button type="button" className="button" key={task.id} disabled={!canSave||!task.updated_at} onClick={()=>start(task)}>{i===0?'Iniciar tarea del plan: ':'Elegir tarea del plan: '}{task.action}</button>)}
    </>:<p>No hay una tarea elegible con el contexto indicado.</p>}
    <details><summary>Editar propuesta / Mi día cambió</summary>
+     <label>Cuéntame qué cambió <textarea rows={3} maxLength={2000} value={changeText} onChange={event=>{setChangeText(event.target.value);setInterpretation(null);}} placeholder="Por ejemplo: Me quedan 45 minutos"/></label>
+     <button type="button" className="button" disabled={!changeText.trim()} onClick={interpret}>Interpretar cambio</button>
+     <label>O selecciona/graba un audio para transcribir aquí <input type="file" accept="audio/*" capture="user" disabled={transcribing||busy} onChange={event=>{const file=event.target.files?.[0];event.target.value='';void transcribe(file);}}/></label>
+     <small>Whisper procesa el audio en este dispositivo. No se sube el audio ni se guarda automáticamente el texto.</small>
+     {voiceStatus&&<p role="status">{voiceStatus}</p>}
+     {interpretation&&<div role="status"><strong>{interpretation.kind==='authorization'?'Necesita autorización':interpretation.kind==='clarify'?'Necesita aclaración':'Propuesta interpretada'}</strong><p>{interpretation.message}</p>{['capacity','rest'].includes(interpretation.kind)&&<button type="button" className="button" onClick={applyInterpretation}>Aplicar a la propuesta</button>}{interpretation.kind==='authorization'&&<button type="button" className="text-button" onClick={()=>openAgenda()}>Revisar compromiso</button>}</div>}
+     {pattern&&<div><p>{pattern.message} · {pattern.minutes} min.</p><button type="button" className="text-button" onClick={()=>{setCapacity(pattern.minutes);setDraft(String(pattern.minutes));}}>Usar esta estimación hoy</button></div>}
      <form onSubmit={event=>{event.preventDefault();if(validDraft){setCapacity(draft===''?null:Number(draft));setExcludedIds([]);}}}>
        <label>Minutos que puedes dedicar (opcional) <input type="number" min="0" max="1440" step="1" value={draft} onChange={event=>setDraft(event.target.value)}/></label>
        <button type="submit" className="button" disabled={!validDraft}>Recalcular propuesta</button>
