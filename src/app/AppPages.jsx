@@ -30,18 +30,21 @@ export function AppPages({
   };
   useEffect(()=>{if(searchTarget&&(searchTarget.ownerId!==profile.id||searchTarget.page!==activePage||(activePage==='more'&&searchTarget.section!==morePage)))setSearchTarget(null);},[profile.id,activePage,morePage,searchTarget]);
   const target=searchTarget?.ownerId===profile.id&&searchTarget.page===activePage&&(activePage!=='more'||searchTarget.section===morePage)?searchTarget.row:null;
+  const [habitTarget,setHabitTarget]=useState(null);
+  const openHabits=(id=null)=>{setHabitTarget(id?{ownerId:profile.id,id}:null);setMorePage('habits');setActivePage('more');};
+  useEffect(()=>{if(activePage!=='more'||morePage!=='habits')setHabitTarget(null);},[activePage,morePage]);
   const openPlannerAgenda=(draft=null)=>{setAgendaDraft(draft&&draft.ownerId===profile?.id?draft:null);setActivePage('agenda');};
   return (
     <>
-      {activePage === 'agenda' && <AgendaPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} plannerDraft={agendaDraft?.ownerId===profile?.id?agendaDraft:null} consumePlannerDraft={()=>setAgendaDraft(null)} />}
-      {activePage === 'today' && <TodayPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} openPlannerAgenda={openPlannerAgenda} />}
+      {activePage === 'agenda' && <AgendaPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} plannerDraft={agendaDraft?.ownerId===profile?.id?agendaDraft:null} consumePlannerDraft={()=>setAgendaDraft(null)} openHabits={openHabits} />}
+      {activePage === 'today' && <TodayPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} openPlannerAgenda={openPlannerAgenda} openHabits={openHabits} />}
       {activePage === 'inbox' && <InboxPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} />}
       {activePage === 'goals' && <GoalsPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
       {activePage === 'projects' && <ProjectsPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} />}
       {activePage === 'more' && morePage === 'tasks' && <TasksPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
       {activePage === 'more' && morePage === 'notes' && <NotesPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
       {activePage === 'more' && morePage === 'training' && <TrainingPage key={profile.id} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy}/>}
-      {activePage === 'more' && morePage === 'habits' && <HabitsPage key={profile.id} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy}/>}
+      {activePage === 'more' && morePage === 'habits' && <HabitsPage key={profile.id} initialHabitId={habitTarget?.ownerId===profile.id?habitTarget.id:null} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy}/>}
       {activePage === 'more' && morePage === 'search' && <PersonalSearchPage key={profile.id} profile={profile} onOpen={openSearchResult}/>}
       {activePage === 'more' && morePage === 'lists' && <ListsPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} />}
     </>

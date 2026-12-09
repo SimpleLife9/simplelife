@@ -9,3 +9,6 @@ Habit CRUD lifecycle (retire, never delete history), snapshots and corrected dai
 
 ## Second slice
 DEV migration 20261209222547: six private workout tables, exercise snapshots, reusable routines, actual sessions, set revisions and explicit completion/cancellation. First training UI and exercise history with kg/lb normalization, separate unknown/bodyweight sets. SQL transaction tested before apply. Pending routine lifecycle/atomic reuse, historical correction policy after finalization, complete habit/goal/Today integration, paginated history and browser acceptance. Status OPEN.
+
+## Third slice
+Habit links to multiple goals, Today and Agenda advisory panel, direct habit record navigation, atomic server routine reuse. Migration 20261209223556 tested in DEV. Next: browser tests for new flows, search, pattern suggestions, pagination, accurate metrics, training lifecycle and exact CI. Prior CI 48420405950 passed 65 steps. Status OPEN.
