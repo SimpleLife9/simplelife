@@ -19,7 +19,13 @@ INSERT INTO public.focus_reminder(id,owner_user_id,title,kind,local_start,time_z
  ('019a0000-0000-7000-8000-000000000096','019a0000-0000-7000-8000-000000000091','Future','reminder',(now() AT TIME ZONE 'America/Puerto_Rico')+interval '1 day','America/Puerto_Rico','once'),
  ('019a0000-0000-7000-8000-000000000097','019a0000-0000-7000-8000-000000000091','Weekly','reminder',date_trunc('day',now() AT TIME ZONE 'America/Puerto_Rico')-interval '7 days','America/Puerto_Rico','weekly');
 INSERT INTO public.focus_preference(owner_user_id,focus_minutes,break_minutes,show_in_app) VALUES ('019a0000-0000-7000-8000-000000000091',40,10,true);
+INSERT INTO public.focus_reminder(id,owner_user_id,title,kind,local_start,time_zone,recurrence) VALUES
+ ('019a0000-0000-7000-8000-0000000000a1','019a0000-0000-7000-8000-000000000091','Spring gap','reminder','2024-03-10 02:30','America/New_York','once'),
+ ('019a0000-0000-7000-8000-0000000000a2','019a0000-0000-7000-8000-000000000091','Autumn fold','reminder','2024-11-03 01:30','America/New_York','once');
 DO $test$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.focus_due_occurrence WHERE title='Spring gap' AND occurrence_at='2024-03-10 07:30Z'::timestamptz)
+ OR NOT EXISTS(SELECT 1 FROM public.focus_due_occurrence WHERE title='Autumn fold' AND occurrence_at='2024-11-03 06:30Z'::timestamptz)
+ THEN RAISE EXCEPTION 'DST occurrence resolution changed'; END IF;
  IF (SELECT count(*) FROM public.focus_session)<>1 THEN RAISE EXCEPTION 'session retry duplicated'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.focus_session WHERE task_id='019a0000-0000-7000-8000-000000000090') THEN RAISE EXCEPTION 'task link missing'; END IF;
  IF (SELECT count(*) FROM public.focus_due_occurrence WHERE title='One-time alarm')<>1 OR
@@ -52,6 +58,11 @@ DO $test$ BEGIN
  BEGIN
  INSERT INTO public.focus_session(id,owner_user_id,mode,started_at,ended_at,elapsed_ms,outcome) VALUES ('019a0000-0000-7000-8000-000000000099','019a0000-0000-7000-8000-000000000091','focus',now(),now(),0,'stopped');
  RAISE EXCEPTION 'cross owner insert accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  INSERT INTO public.focus_session(id,owner_user_id,mode,started_at,ended_at,elapsed_ms,outcome,task_id)
+  VALUES ('019a0000-0000-7000-8000-0000000000a3','019a0000-0000-7000-8000-000000000092','focus',now()-interval '1 minute',now(),60000,'completed','019a0000-0000-7000-8000-000000000090');
+  RAISE EXCEPTION 'cross owner task link accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $test$;
 RESET ROLE;
