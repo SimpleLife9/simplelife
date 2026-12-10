@@ -3,6 +3,7 @@ import { Brand } from '../shared/components/Brand.jsx';
 import { NAV } from './navigation.js';
 
 import { FocusNotificationLink } from '../features/focus/FocusNotificationLink.jsx';
+import { DailyTaskReview } from '../features/aria/DailyTaskReview.jsx';
 
 export function AppShell({
   profile,
@@ -66,6 +67,12 @@ export function AppShell({
         <header className="topbar">
           <div className="mobile-brand"><Brand compact /></div>
           <div className="breadcrumb">Mi vida <span>/</span> <strong>{title}</strong></div>
+          {!(activePage === 'more' && morePage === 'aria') && (
+            <button type="button" className="button button-secondary" onClick={() => {
+              onMorePageChange('aria');
+              onNavigate('more');
+            }}>Consultar ARIA</button>
+          )}
           <div className="topbar-right"><span className={`connection-state ${networkAvailable ? 'is-online' : 'is-offline'}`} role="status" aria-live="polite" title="Estado de conectividad informado por el navegador; no confirma que los datos estén sincronizados."><i aria-hidden="true" />{networkAvailable ? 'Con conexión' : 'Sin conexión'}</span><button className="mobile-signout" onClick={onSignOut}>Salir</button></div>
         </header>
 
@@ -83,6 +90,7 @@ export function AppShell({
               <button type="button" className={morePage === 'notes' ? 'selected' : ''} aria-current={morePage === 'notes' ? 'page' : undefined} onClick={() => onMorePageChange('notes')}>Notas e ideas</button>
               <button type="button" className={morePage === 'lists' ? 'selected' : ''} aria-current={morePage === 'lists' ? 'page' : undefined} onClick={() => onMorePageChange('lists')}>Listas</button>
               <button type="button" className={morePage === 'focus' ? 'selected' : ''} aria-current={morePage === 'focus' ? 'page' : undefined} onClick={() => onMorePageChange('focus')}>Tiempo y concentración</button>
+              <button type="button" className={morePage === 'aria' ? 'selected' : ''} aria-current={morePage === 'aria' ? 'page' : undefined} onClick={() => onMorePageChange('aria')}>ARIA</button>
               <button type="button" className={morePage === 'statistics' ? 'selected' : ''} aria-current={morePage === 'statistics' ? 'page' : undefined} onClick={() => onMorePageChange('statistics')}>Estadísticas</button>
               <button type="button" className={morePage === 'progress' ? 'selected' : ''} aria-current={morePage === 'progress' ? 'page' : undefined} onClick={() => onMorePageChange('progress')}>Progreso</button>
               <button type="button" className={morePage === 'training' ? 'selected' : ''} aria-current={morePage === 'training' ? 'page' : undefined} onClick={() => onMorePageChange('training')}>Entrenamiento</button>
@@ -93,11 +101,12 @@ export function AppShell({
 
           {(notice || error) && <div className={`alert ${error ? 'alert-error' : 'alert-success'}`}>{error || notice}<button onClick={onClearAlerts}>×</button></div>}
 
-          <FocusNotificationLink key={profile.id} profileId={profile.id} onOpen={() => {
+          <FocusNotificationLink key={`focus-notices:${profile.id}`} profileId={profile.id} onOpen={() => {
             onMorePageChange('focus');
             onNavigate('more');
           }} />
           {children}
+          <DailyTaskReview key={`aria-daily:${profile.id}`} owner={profile.id} />
         </section>
         <footer className="app-footer"><span>SimpleLife v0.1 · Desarrollo</span><span>Privado por defecto</span></footer>
       </main>

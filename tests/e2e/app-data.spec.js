@@ -6599,13 +6599,25 @@ test('SL09: two tabs share one timer and observe changes without reloading', asy
 test('SL09: private reminder indicator opens focus and honors saved preference', async ({ page }) => {
   await mockSupabaseSession(page);
   let preference = { owner_user_id: profile.id, focus_minutes: 25, break_minutes: 5, show_in_app: true };
+  let holdNextPreference = false;
+  let requestHeld;
+  const held = new Promise(resolve => { requestHeld = resolve; });
+  let releasePreference;
+  const release = new Promise(resolve => { releasePreference = resolve; });
   const reminder = { reminder_id: '019a0000-0000-7000-8000-000000000094', kind: 'alarm',
     title: 'Aviso de prueba', occurrence_at: '2026-12-10T12:00:00Z' };
   await page.route(/\/rest\/v1\/(focus_session|focus_reminder|focus_due_occurrence|focus_preference)\b/, async route => {
     const request = route.request();
     const table = new URL(request.url()).pathname.split('/').at(-1);
-    if (request.method() === 'GET') return route.fulfill({ json:
-      table === 'focus_preference' ? preference : table === 'focus_due_occurrence' ? [reminder] : [] });
+    if (request.method() === 'GET') {
+      const response = table === 'focus_preference' ? { ...preference } : table === 'focus_due_occurrence' ? [reminder] : [];
+      if (table === 'focus_preference' && holdNextPreference && new URL(request.url()).searchParams.get('select') === 'show_in_app') {
+        holdNextPreference = false;
+        requestHeld();
+        await release;
+      }
+      return route.fulfill({ json: response });
+    }
     if (table === 'focus_preference' && request.method() === 'POST') {
       return route.fulfill({ status: 409, json: { code: '23505', message: 'Existing preference' } });
     }
@@ -6623,9 +6635,128 @@ test('SL09: private reminder indicator opens focus and honors saved preference',
   await expect(indicator).toContainText('1 aviso pendiente');
   await indicator.getByRole('button', { name: 'Revisar avisos' }).click();
   await expect(page.getByText('Aviso de prueba', { exact: true })).toBeVisible();
-  await page.getByLabel('Mostrar avisos dentro de la aplicación').uncheck();
-  await page.getByRole('button', { name: 'Guardar preferencias' }).click();
-  await expect(page.getByText('Preferencias guardadas.', { exact: true })).toBeVisible();
+  // Keep the indicator's stale preference read in flight while the save emits its refresh event.
+  holdNextPreference = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('simplelife:focus-notices-changed')));
+  try {
+    await held;
+    await page.getByLabel('Mostrar avisos dentro de la aplicación').uncheck();
+    await page.getByRole('button', { name: 'Guardar preferencias' }).click();
+    await expect(page.getByText('Preferencias guardadas.', { exact: true })).toBeVisible();
+  } finally {
+    releasePreference();
+  }
   await expect(indicator).toHaveCount(0);
   expect(preference.show_in_app).toBe(false);
+});
+
+test('SL10: context is requested only after choosing a scope and can be cleared', async ({ page }) => {
+  await mockSupabaseSession(page);
+  const contextReads = [];
+  await page.route('**/rest/v1/task?*', async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('select') !== 'id,action') return route.fallback();
+    contextReads.push(query.get('owner_user_id'));
+    return route.fulfill({ json: [{ id: 'aria-fixture', action: 'Tarea contextual de prueba' }] });
+  });
+  await page.goto('/');
+  await page.getByLabel('Correo electrónico').fill(authUser.email);
+  await page.getByLabel('Contraseña').fill('not-a-real-password');
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('button', { name: 'Más', exact: true }).click();
+  await page.getByRole('button', { name: 'ARIA', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Contexto para ARIA' })).toBeVisible();
+  expect(contextReads).toHaveLength(0);
+  await page.getByRole('button', { name: 'Tareas pendientes', exact: true }).click();
+  await expect(page.getByText('Tarea contextual de prueba')).toBeVisible();
+  expect(contextReads).toEqual(['eq.' + profile.id]);
+  const assistant = page.getByRole('region', { name: 'Asistente contextual local' });
+  await assistant.getByLabel('Pregunta sobre este contexto').fill('¿Cuántas tareas tengo?');
+  await assistant.getByRole('button', { name: 'Preguntar', exact: true }).click();
+  await expect(assistant.getByText(/1 registro visible/)).toBeVisible();
+  await assistant.getByLabel('Pregunta sobre este contexto').fill('Crea una tarea');
+  await assistant.getByRole('button', { name: 'Preguntar', exact: true }).click();
+  await expect(assistant.getByText(/No puedo responder eso/)).toBeVisible();
+  expect(contextReads).toEqual(['eq.' + profile.id]);
+  await page.getByRole('button', { name: 'Ocultar consulta' }).click();
+  await expect(assistant).toHaveCount(0);
+  await expect(page.getByText('Tarea contextual de prueba')).toHaveCount(0);
+  await page.route('**/rest/v1/life_area?*', async route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('select') !== 'id,title') return route.fallback();
+    expect(query.get('owner_user_id')).toBe('eq.' + profile.id);
+    expect(query.get('limit')).toBe('20');
+    return route.fulfill({ json: [{ id: '019a0000-0000-7000-8000-0000000000ab', title: 'Área contextual de prueba' }] });
+  });
+  await page.getByRole('button', { name: 'Áreas de mi vida' }).click();
+  await page.getByRole('button', { name: 'Área contextual de prueba' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Objetivos' })).toBeVisible();
+});
+
+test('SL10: private task reviews require consent and support revocation', async ({ page }) => {
+  await mockSupabaseSession(page);
+  let enabled = false, background = false, suggestReminder = true;
+  const receipts = [], approvals = [], feedbacks = [];
+  await page.route('**/rest/v1/aria_task_review_permission?*', route => {
+    if (route.request().method() === 'PATCH') {
+      expect(enabled).toBe(true);
+      background = route.request().postDataJSON().background_review;
+      return route.fulfill({ json: { background_review: background } });
+    }
+    return route.fulfill({ json: { enabled, background_review: background, suggest_reminder: suggestReminder } });
+  });
+  await page.route('**/rest/v1/rpc/aria_set_task_review', route => {
+    const payload = route.request().postDataJSON();
+    expect(payload.p_owner).toBe(profile.id);
+    enabled = payload.p_enabled;
+    if (!enabled) background = false;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/rest/v1/rpc/aria_review_blocked_tasks', route => {
+    expect(enabled).toBe(true);
+    receipts.push(route.request().postDataJSON());
+    return route.fulfill({ json: 2 });
+  });
+  await page.route('**/rest/v1/rpc/aria_approve_review_reminder', route => {
+    approvals.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/rest/v1/rpc/aria_record_review_feedback', route => {
+    expect(enabled).toBe(true);
+    feedbacks.push(route.request().postDataJSON());
+    suggestReminder = feedbacks.at(-1).p_suggest_reminder;
+    return route.fulfill({ json: suggestReminder });
+  });
+  await page.goto('/');
+  await page.getByLabel('Correo electrónico').fill(authUser.email);
+  await page.getByLabel('Contraseña').fill('not-a-real-password');
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await page.getByRole('button', { name: 'Consultar ARIA' }).click();
+  await page.getByRole('button', { name: 'Autorizar revisión de bloqueos' }).click();
+  const backgroundToggle = page.getByLabel(/Autorizar revisión en el servidor/);
+  await expect(backgroundToggle).not.toBeChecked();
+  // Consent is rendered only after the server confirms the write, not on optimistic click.
+  await backgroundToggle.click();
+  await expect(backgroundToggle).toBeChecked();
+  await expect(backgroundToggle).toBeEnabled();
+  expect(background).toBe(true);
+  await page.getByRole('button', { name: 'Revisar bloqueos' }).click();
+  await expect(page.getByText(/Tareas bloqueadas: 2/)).toBeVisible();
+  expect(receipts).toEqual([{ p_owner: profile.id, p_request_id: expect.stringMatching(/^[a-f0-9]{8}-[a-f0-9]{4}-7/) }]);
+  await page.getByLabel('Fecha y hora local del recordatorio').fill('2035-06-17T15:30');
+  expect(approvals).toHaveLength(0);
+  await page.getByRole('button', { name: 'Confirmar y crear recordatorio' }).click();
+  await expect(page.getByText('Recordatorio guardado en Tiempo y concentración.')).toBeVisible();
+  expect(approvals).toEqual([{ ...receipts[0], p_when: expect.stringMatching(/^2035-06-/) }]);
+  await page.getByRole('button', { name: 'Confirmar que no sugiera recordatorios' }).click();
+  await expect(page.getByText('Preferencia guardada para futuras revisiones.')).toBeVisible();
+  expect(feedbacks).toEqual([{...receipts[0],p_suggest_reminder:false}]);
+  await page.getByRole('button', { name: 'Revisar bloqueos' }).click();
+  await expect(page.getByText(/Tareas bloqueadas: 2/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Confirmar y crear recordatorio' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Revocar permiso de revisión' }).click();
+  expect(background).toBe(false);
+  await expect(page.getByRole('button', { name: 'Autorizar revisión de bloqueos' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Revisar bloqueos' })).toHaveCount(0);
+  await expect(page.getByText(/Tareas bloqueadas: 2/)).toHaveCount(0);
 });

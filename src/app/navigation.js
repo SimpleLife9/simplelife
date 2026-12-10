@@ -9,6 +9,7 @@ export const NAV = [
 ];
 
 export function getPageTitle(activePage, morePage) {
+  if (activePage === 'more' && morePage === 'aria') return 'ARIA';
   return activePage === 'today'
     ? 'Hoy'
     : activePage === 'agenda'
@@ -31,6 +32,7 @@ export function getPageDescription(activePage, morePage) {
   if (activePage === 'projects') return 'Resultados concretos, organizados en proyectos.';
   if (activePage === 'spaces') return 'Coordina tareas y listas con personas a quienes invites.';
   if (morePage === 'focus') return 'Gestiona sesiones de enfoque, descansos y tiempo medido.';
+  if (morePage === 'aria') return 'Consulta el contexto que elijas de tu cuenta.';
   if (morePage === 'tasks') return 'Acciones claras, con prioridad y contexto.';
   if (morePage === 'statistics') return 'Resultados, evidencias e indicadores de tu vida.';
   if (morePage === 'progress') return 'Explora tus requisitos, rutas y oportunidades sin duplicar elementos.';
