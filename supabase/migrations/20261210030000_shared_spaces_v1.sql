@@ -164,8 +164,8 @@ CREATE OR REPLACE FUNCTION public.accept_space_invitation(p_invitation_id uuid)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE v_inv public.space_invitation%ROWTYPE; v_profile uuid; v_email text;
 BEGIN
- v_email:=lower(btrim(auth.jwt()->>'email'));
- IF coalesce(auth.jwt()->>'email_verified','false')<>'true' OR v_email IS NULL THEN RAISE EXCEPTION 'Verified email required' USING ERRCODE='42501'; END IF;
+ SELECT lower(btrim(email)) INTO v_email FROM auth.users WHERE id=auth.uid() AND email_confirmed_at IS NOT NULL;
+ IF v_email IS NULL THEN RAISE EXCEPTION 'Verified email required' USING ERRCODE='42501'; END IF;
  SELECT id INTO v_profile FROM public.user_profile WHERE auth_user_id=auth.uid() AND account_status='active';
  IF v_profile IS NULL THEN RAISE EXCEPTION 'Active profile required' USING ERRCODE='42501'; END IF;
  SELECT * INTO v_inv FROM public.space_invitation WHERE id=p_invitation_id FOR UPDATE;
@@ -207,7 +207,7 @@ BEGIN
   UPDATE public.space_request SET status='rejected',responded_at=now(),response_note=left(p_note,2000),updated_at=now() WHERE id=v_req.id;
   INSERT INTO public.space_audit_event(space_id,actor_profile_id,action,object_type,object_id) VALUES(v_req.space_id,v_actor,'request.rejected','request',v_req.id);
  ELSIF p_decision='counterpropose' AND p_alternate_at IS NOT NULL AND p_time_zone IS NOT NULL AND length(p_time_zone) BETWEEN 1 AND 64 THEN
-  UPDATE public.space_request SET status='counterproposed',pending_with_profile_id=v_req.requester_profile_id,proposed_at=p_alternate_at,time_zone=p_time_zone,revision=revision+1,responded_at=now(),response_note=left(p_note,2000),updated_at=now() WHERE id=v_req.id;
+  UPDATE public.space_request SET status='counterproposed',pending_with_profile_id=CASE WHEN v_actor=v_req.recipient_profile_id THEN v_req.requester_profile_id ELSE v_req.recipient_profile_id END,proposed_at=p_alternate_at,time_zone=p_time_zone,revision=revision+1,responded_at=now(),response_note=left(p_note,2000),updated_at=now() WHERE id=v_req.id;
   INSERT INTO public.space_audit_event(space_id,actor_profile_id,action,object_type,object_id,metadata) VALUES(v_req.space_id,v_actor,'request.counterproposed','request',v_req.id,jsonb_build_object('revision',v_req.revision+1));
  ELSE RAISE EXCEPTION 'Invalid request decision' USING ERRCODE='22023'; END IF;
  RETURN v_commitment;
@@ -223,7 +223,7 @@ BEGIN
  SELECT id INTO v_actor FROM public.user_profile WHERE auth_user_id=auth.uid() AND account_status='active';
  IF v_actor IS NULL THEN RAISE EXCEPTION 'Active profile required' USING ERRCODE='42501'; END IF;
  SELECT * INTO v_task FROM public.shared_task WHERE id=p_task_id FOR UPDATE;
- IF NOT FOUND OR v_task.assignee_profile_id<>v_actor OR NOT public.space_action_allowed(v_task.space_id,'complete','task',v_task.id) THEN RAISE EXCEPTION 'Task completion not allowed' USING ERRCODE='42501'; END IF;
+ IF NOT FOUND OR v_task.assignee_profile_id IS DISTINCT FROM v_actor OR NOT public.space_action_allowed(v_task.space_id,'view','task',v_task.id) OR NOT public.space_action_allowed(v_task.space_id,'complete','task',v_task.id) THEN RAISE EXCEPTION 'Task completion not allowed' USING ERRCODE='42501'; END IF;
  IF v_task.status='completed' THEN RETURN true; END IF;
  IF v_task.status='cancelled' THEN RAISE EXCEPTION 'Cancelled task cannot be completed' USING ERRCODE='22023'; END IF;
  UPDATE public.shared_task SET status='completed',updated_at=now() WHERE id=v_task.id;
@@ -327,12 +327,12 @@ CREATE POLICY shared_list_select ON public.shared_list FOR SELECT TO authenticat
 CREATE POLICY shared_list_insert ON public.shared_list FOR INSERT TO authenticated WITH CHECK(created_by_profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid()) AND public.space_action_allowed(space_id,'create','list',id));
 CREATE POLICY shared_list_update ON public.shared_list FOR UPDATE TO authenticated USING(public.space_action_allowed(space_id,'edit','list',id)) WITH CHECK(public.space_action_allowed(space_id,'edit','list',id));
 CREATE POLICY shared_list_delete ON public.shared_list FOR DELETE TO authenticated USING(public.space_action_allowed(space_id,'edit','list',id));
-CREATE POLICY shared_list_item_select ON public.shared_list_item FOR SELECT TO authenticated USING(public.space_action_allowed(space_id,'view','list_item',id));
-CREATE POLICY shared_list_item_insert ON public.shared_list_item FOR INSERT TO authenticated WITH CHECK(created_by_profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid()) AND public.space_action_allowed(space_id,'create','list_item',id));
-CREATE POLICY shared_list_item_update ON public.shared_list_item FOR UPDATE TO authenticated USING(public.space_action_allowed(space_id,'edit','list_item',id)) WITH CHECK(public.space_action_allowed(space_id,'edit','list_item',id));
-CREATE POLICY shared_list_item_delete ON public.shared_list_item FOR DELETE TO authenticated USING(public.space_action_allowed(space_id,'edit','list_item',id));
-CREATE POLICY space_comment_select ON public.space_comment FOR SELECT TO authenticated USING(public.space_action_allowed(space_id,'view',object_type,object_id));
-CREATE POLICY space_comment_insert ON public.space_comment FOR INSERT TO authenticated WITH CHECK(author_profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid()) AND public.space_action_allowed(space_id,'comment',object_type,object_id));
+CREATE POLICY shared_list_item_select ON public.shared_list_item FOR SELECT TO authenticated USING(EXISTS (SELECT 1 FROM public.shared_list parent WHERE parent.id=shared_list_item.list_id AND parent.space_id=shared_list_item.space_id) AND public.space_action_allowed(space_id,'view','list_item',id));
+CREATE POLICY shared_list_item_insert ON public.shared_list_item FOR INSERT TO authenticated WITH CHECK(created_by_profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid()) AND EXISTS (SELECT 1 FROM public.shared_list parent WHERE parent.id=shared_list_item.list_id AND parent.space_id=shared_list_item.space_id) AND public.space_action_allowed(space_id,'create','list_item',id));
+CREATE POLICY shared_list_item_update ON public.shared_list_item FOR UPDATE TO authenticated USING(EXISTS (SELECT 1 FROM public.shared_list parent WHERE parent.id=shared_list_item.list_id AND parent.space_id=shared_list_item.space_id) AND public.space_action_allowed(space_id,'edit','list_item',id)) WITH CHECK(EXISTS (SELECT 1 FROM public.shared_list parent WHERE parent.id=shared_list_item.list_id AND parent.space_id=shared_list_item.space_id) AND public.space_action_allowed(space_id,'edit','list_item',id));
+CREATE POLICY shared_list_item_delete ON public.shared_list_item FOR DELETE TO authenticated USING(EXISTS (SELECT 1 FROM public.shared_list parent WHERE parent.id=shared_list_item.list_id AND parent.space_id=shared_list_item.space_id) AND public.space_action_allowed(space_id,'edit','list_item',id));
+CREATE POLICY space_comment_select ON public.space_comment FOR SELECT TO authenticated USING((object_type<>'request' OR EXISTS (SELECT 1 FROM public.space_request r WHERE r.id=space_comment.object_id AND r.space_id=space_comment.space_id)) AND (object_type<>'list_item' OR EXISTS (SELECT 1 FROM public.shared_list_item i WHERE i.id=space_comment.object_id AND i.space_id=space_comment.space_id)) AND public.space_action_allowed(space_id,'view',object_type,object_id) AND public.space_action_allowed(space_id,'view',object_type,object_id));
+CREATE POLICY space_comment_insert ON public.space_comment FOR INSERT TO authenticated WITH CHECK(author_profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid()) AND (object_type<>'request' OR EXISTS (SELECT 1 FROM public.space_request r WHERE r.id=space_comment.object_id AND r.space_id=space_comment.space_id)) AND (object_type<>'list_item' OR EXISTS (SELECT 1 FROM public.shared_list_item i WHERE i.id=space_comment.object_id AND i.space_id=space_comment.space_id)) AND public.space_action_allowed(space_id,'view',object_type,object_id) AND public.space_action_allowed(space_id,'comment',object_type,object_id));
 CREATE POLICY space_request_select ON public.space_request FOR SELECT TO authenticated USING(
  public.space_action_allowed(space_id,'view','request',id) AND
  (requester_profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid())
@@ -365,4 +365,9 @@ CREATE TRIGGER space_request_timezone BEFORE INSERT OR UPDATE OF time_zone ON pu
 CREATE TRIGGER space_commitment_timezone BEFORE INSERT OR UPDATE OF time_zone ON public.space_commitment FOR EACH ROW EXECUTE FUNCTION private.validate_shared_space_timezone();
 REVOKE INSERT,UPDATE,DELETE ON public.shared_space,public.space_member,public.space_invitation,public.space_object_acl,public.space_commitment,public.space_audit_event FROM authenticated,anon,PUBLIC;
 REVOKE ALL ON public.shared_space,public.space_member,public.space_invitation,public.space_object_acl,public.shared_task,public.shared_list,public.shared_list_item,public.space_comment,public.space_request,public.space_commitment,public.space_audit_event FROM anon,PUBLIC;
-GRANT SELECT,INSERT,UPDATE,DELETE ON public.shared_task,public.shared_list,public.shared_list_item,public.space_comment,public.space_request TO authenticated;
+REVOKE INSERT,UPDATE,DELETE ON public.shared_task,public.shared_list,public.shared_list_item,public.space_comment,public.space_request FROM authenticated;
+GRANT INSERT(id, space_id, title, description, assignee_profile_id, due_at, time_zone, created_by_profile_id), UPDATE(title,description,due_at,time_zone,status,archived_at) ON public.shared_task TO authenticated;
+GRANT INSERT(id,space_id,title,created_by_profile_id), UPDATE(title,archived_at) ON public.shared_list TO authenticated;
+GRANT INSERT(id,space_id,list_id,title,quantity,created_by_profile_id), UPDATE(title,quantity,status) ON public.shared_list_item TO authenticated;
+GRANT INSERT(id,space_id,object_type,object_id,body,author_profile_id) ON public.space_comment TO authenticated;
+GRANT INSERT(id,space_id,requester_profile_id,recipient_profile_id,title,context,proposed_at,time_zone) ON public.space_request TO authenticated;

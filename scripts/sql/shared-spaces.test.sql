@@ -96,6 +96,10 @@ END $$;
 RESET ROLE;
 
 DO $$ BEGIN
+ IF has_column_privilege('authenticated','public.shared_task','space_id','UPDATE')
+ OR has_column_privilege('authenticated','public.space_request','status','INSERT')
+ OR has_column_privilege('authenticated','public.shared_list_item','list_id','UPDATE')
+ THEN RAISE EXCEPTION 'Identity, parent and response state must remain server controlled'; END IF;
  IF has_table_privilege('anon','public.shared_space','SELECT') OR has_table_privilege('anon','public.shared_task','INSERT') THEN RAISE EXCEPTION 'Anonymous grant found on shared-space tables'; END IF;
 END $$;
 ROLLBACK;
