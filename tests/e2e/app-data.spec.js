@@ -6599,13 +6599,25 @@ test('SL09: two tabs share one timer and observe changes without reloading', asy
 test('SL09: private reminder indicator opens focus and honors saved preference', async ({ page }) => {
   await mockSupabaseSession(page);
   let preference = { owner_user_id: profile.id, focus_minutes: 25, break_minutes: 5, show_in_app: true };
+  let holdNextPreference = false;
+  let requestHeld;
+  const held = new Promise(resolve => { requestHeld = resolve; });
+  let releasePreference;
+  const release = new Promise(resolve => { releasePreference = resolve; });
   const reminder = { reminder_id: '019a0000-0000-7000-8000-000000000094', kind: 'alarm',
     title: 'Aviso de prueba', occurrence_at: '2026-12-10T12:00:00Z' };
   await page.route(/\/rest\/v1\/(focus_session|focus_reminder|focus_due_occurrence|focus_preference)\b/, async route => {
     const request = route.request();
     const table = new URL(request.url()).pathname.split('/').at(-1);
-    if (request.method() === 'GET') return route.fulfill({ json:
-      table === 'focus_preference' ? preference : table === 'focus_due_occurrence' ? [reminder] : [] });
+    if (request.method() === 'GET') {
+      const response = table === 'focus_preference' ? { ...preference } : table === 'focus_due_occurrence' ? [reminder] : [];
+      if (table === 'focus_preference' && holdNextPreference) {
+        holdNextPreference = false;
+        requestHeld();
+        await release;
+      }
+      return route.fulfill({ json: response });
+    }
     if (table === 'focus_preference' && request.method() === 'POST') {
       return route.fulfill({ status: 409, json: { code: '23505', message: 'Existing preference' } });
     }
@@ -6623,9 +6635,17 @@ test('SL09: private reminder indicator opens focus and honors saved preference',
   await expect(indicator).toContainText('1 aviso pendiente');
   await indicator.getByRole('button', { name: 'Revisar avisos' }).click();
   await expect(page.getByText('Aviso de prueba', { exact: true })).toBeVisible();
-  await page.getByLabel('Mostrar avisos dentro de la aplicación').uncheck();
-  await page.getByRole('button', { name: 'Guardar preferencias' }).click();
-  await expect(page.getByText('Preferencias guardadas.', { exact: true })).toBeVisible();
+  // Keep the indicator's stale preference read in flight while the save emits its refresh event.
+  holdNextPreference = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('simplelife:focus-notices-changed')));
+  try {
+    await held;
+    await page.getByLabel('Mostrar avisos dentro de la aplicación').uncheck();
+    await page.getByRole('button', { name: 'Guardar preferencias' }).click();
+    await expect(page.getByText('Preferencias guardadas.', { exact: true })).toBeVisible();
+  } finally {
+    releasePreference();
+  }
   await expect(indicator).toHaveCount(0);
   expect(preference.show_in_app).toBe(false);
 });
