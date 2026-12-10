@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase.js';
 import { uuidv7 } from '../../lib/uuidv7.js';
+import { SpaceRequests } from './SpaceRequests.jsx';
 
 export function SpacesPage({ profile, refreshKey, runAction, busy }) {
   const [spaces, setSpaces] = useState([]);
@@ -135,6 +136,7 @@ export function SpacesPage({ profile, refreshKey, runAction, busy }) {
         <section className="content-card"><div className="section-title"><h2>Tareas compartidas</h2><span>{tasks.length} tareas</span></div><form className="space-form" onSubmit={createTask}><label>Nueva tarea<input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} required maxLength={240} /></label><button className="button button-primary" disabled={busy}>Añadir</button></form><ul className="space-rows">{tasks.map((task) => <li key={task.id}><strong>{task.title}</strong><span className="space-role">{task.status}</span></li>)}</ul></section>
         <section className="content-card"><div className="section-title"><h2>Listas compartidas</h2><span>{lists.length} listas</span></div><form className="space-form" onSubmit={createList}><label>Nueva lista<input value={listTitle} onChange={(event) => setListTitle(event.target.value)} required maxLength={160} /></label><button className="button button-primary" disabled={busy}>Añadir</button></form><ul className="space-rows">{lists.map((list) => <li key={list.id}><strong>{list.title}</strong><span className="space-role">Compartida</span></li>)}</ul></section>
       </div>}
+      {selectedSpace && <SpaceRequests key={selectedSpace.id} spaceId={selectedSpace.id} profileId={profile.id} members={members} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
     </>}
     {loadError && <p className="space-error" role="alert">{loadError}</p>}
   </div>;
