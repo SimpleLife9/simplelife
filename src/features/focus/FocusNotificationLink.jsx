@@ -7,13 +7,18 @@ export function FocusNotificationLink({ profileId, onOpen }) {
   useEffect(() => {
     let active = true;
     let loading = false;
+    let pending = false;
     async function refresh() {
-      if (loading || document.hidden) return;
+      if (!active || document.hidden) return;
+      if (loading) {
+        pending = true;
+        return;
+      }
       loading = true;
       try {
         const preference = await supabase.from('focus_preference')
           .select('show_in_app').eq('owner_user_id', profileId).maybeSingle();
-        if (!active) return;
+        if (!active || pending) return;
         if (preference.error || preference.data?.show_in_app === false) {
           setCount(0);
           return;
@@ -21,11 +26,15 @@ export function FocusNotificationLink({ profileId, onOpen }) {
         const due = await supabase.from('focus_due_occurrence')
           .select('reminder_id,occurrence_at').eq('owner_user_id', profileId)
           .is('acknowledged_at', null).limit(100);
-        if (active) setCount(due.error ? 0 : (due.data?.length ?? 0));
+        if (active && !pending) setCount(due.error ? 0 : (due.data?.length ?? 0));
       } catch {
-        if (active) setCount(0);
+        if (active && !pending) setCount(0);
       } finally {
         loading = false;
+        if (active && pending) {
+          pending = false;
+          void refresh();
+        }
       }
     }
     refresh();
