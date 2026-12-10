@@ -94,6 +94,33 @@ export function pressureAssessment(preference,tasks,deferrals,now=Date.now(),zon
  if(p.pause_until&&Date.parse(p.pause_until)>now)return {level:'paused',count:0,signals:[]};
  const today=dateKeyInTimeZone(new Date(now),zone),recentStart=Date.parse(resolveLocalDateTime({localDateTime:addDaysToDateKey(today,-6)+'T00:00:00',timeZone:zone}).instant);
  const recent=deferrals.filter(e=>Date.parse(e.occurred_at)>=recentStart&&Date.parse(e.occurred_at)<=now),counts=groupBy(recent,x=>x.task_id);
- const signals=tasks.filter(open).flatMap(t=>{const postponed=counts.get(t.id)?.length||0,overdue=!!(t.due_at?Date.parse(t.due_at)<now:t.due_date&&t.due_date<today);return overdue||postponed>=p.deferral_limit?[{id:t.id,title:t.action,overdue,postponed}]:[];});
+ const distinct=new Map(tasks.filter(open).map(t=>[t.id,t]));
+ const signals=[...distinct.values()].flatMap(t=>{const postponed=counts.get(t.id)?.length||0,overdue=!!(t.due_at?Date.parse(t.due_at)<now:t.due_date&&t.due_date<today);return overdue||postponed>=p.deferral_limit?[{id:t.id,title:t.action,overdue,postponed}]:[];});
  const count=signals.length;return {count,signals,level:count>=p.intervention_count?'intervention':count>=p.pressure_count?'pressure':count>=p.warning_count?'warning':'normal'};
+}
+
+/** Observed signals suggest questions, never a diagnosis or automatic consequence. */
+export function pressureQuestions(assessment,deferralLimit){
+ if(!assessment||!['warning','pressure','intervention'].includes(assessment.level))return [];
+ const repeated=assessment.signals.filter(s=>s.postponed>=deferralLimit);
+ const overdue=assessment.signals.filter(s=>s.overdue);
+ const questions=[];
+ if(repeated.length)questions.push({key:'repeated',text:'¿La duración, la dificultad o la prioridad necesitan revisión?',count:repeated.length});
+ if(overdue.length)questions.push({key:'overdue',text:'¿Faltó tiempo, claridad, recursos o surgió un imprevisto?',count:overdue.length});
+ if(assessment.level==='pressure'||assessment.level==='intervention')questions.push({key:'capacity',text:'¿Conviene reducir compromisos o reservar tiempo para descansar?',count:null});
+ return questions;
+}
+export const recoverySuggestions=Object.freeze({
+ time:'Revisar la duración y elegir un siguiente paso más pequeño.',
+ resources:'Identificar el recurso que falta y decidir si conviene solicitarlo.',
+ clarity:'Aclarar el resultado esperado y el primer paso concreto.',
+ priority:'Revisar si el compromiso sigue siendo prioritario.',
+ rest:'Reservar un descanso y revisar los compromisos con calma.',
+ unexpected:'Revisar la disponibilidad y reorganizar solo lo necesario.',
+ other:'Definir una medida pequeña, voluntaria y reversible.',
+ unknown:'Identificar qué cambió antes de elegir una medida.'
+});
+export function pressureDisplayAssessment(localExit,available,preference,tasks,deferrals,now,zone){
+ if(localExit)return {level:'disabled',count:0,signals:[]};
+ return available?pressureAssessment(preference,tasks,deferrals,now,zone):null;
 }
