@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase.js';
 import { TaskReview } from './TaskReview.jsx';
+import { AriaDevContext } from './AriaDevContext.jsx';
 
 const sources = {
   tasks: {
@@ -85,6 +86,7 @@ export function AriaContextPage({ profile, onOpen }) {
             })}>{sources[scope].title(row)}</button>
           </li>)}</ul>}
     </section>}
+    {scope && <AriaDevContext key={profile.id+':'+scope} scope={scope} />}
     <TaskReview key={profile.id} owner={profile.id} />
   </section>;
 }
