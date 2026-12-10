@@ -101,12 +101,12 @@ export function AppShell({
 
           {(notice || error) && <div className={`alert ${error ? 'alert-error' : 'alert-success'}`}>{error || notice}<button onClick={onClearAlerts}>×</button></div>}
 
-          <FocusNotificationLink key={profile.id} profileId={profile.id} onOpen={() => {
+          <FocusNotificationLink key={`focus-notices:${profile.id}`} profileId={profile.id} onOpen={() => {
             onMorePageChange('focus');
             onNavigate('more');
           }} />
           {children}
-          <DailyTaskReview key={profile.id} owner={profile.id} />
+          <DailyTaskReview key={`aria-daily:${profile.id}`} owner={profile.id} />
         </section>
         <footer className="app-footer"><span>SimpleLife v0.1 · Desarrollo</span><span>Privado por defecto</span></footer>
       </main>
