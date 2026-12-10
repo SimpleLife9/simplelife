@@ -6,6 +6,8 @@ import {loadPlannerSettings,saveCapacityPreference,clearCapacityPreference} from
 import {supabase} from '../../../lib/supabase.js';
 import {formatInstantInTimeZone} from '../../agenda/domain/temporal.js';
 import {dateKeyInTimeZone} from '../../../lib/date-time.js';
+import {buildProgressGraph} from '../../progress/domain/progress-graph.js';
+import {usePrivatePagedRows} from '../../../shared/hooks/usePrivatePagedRows.js';
 import {proposeFocus} from '../domain/planner.js';
 import {preparePlannerAgenda,isActiveSeries} from '../domain/planner-availability.js';
 import {agendaDayEvidence,summarizeDay,suggestNextSlot} from '../domain/planner-day.js';
@@ -17,7 +19,7 @@ import {executionIntent,executeTaskTransition} from '../services/planner-executi
 const decisionLabel={accepted:'Aceptado',rejected:'Rechazado',rest:'Descanso',closed:'Cerrado'};
 const liveTask=t=>t&&!t.archived_at&&!t.deleted_at&&['todo','in_progress'].includes(t.status);
 
-export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=[],areas=[],contributionRelations,today,profile,refreshKey,runAction,busy,openAgenda,dataReady=true,dataError=''}){
+export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=[],areas=[],contributionRelations,today,profile,refreshKey,runAction,busy,openAgenda,openProgress,dataReady=true,dataError=''}){
  const [capacity,setCapacity]=useState(null);
  const [draft,setDraft]=useState('');
  const [excludedIds,setExcludedIds]=useState([]);
@@ -127,7 +129,12 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
  const excluded=useMemo(()=>[...excludedIds,...(plan?.decision==='rejected'&&plan.focus_task_id?[plan.focus_task_id]:[])],[excludedIds,plan]);
  const activeAgenda=verifiedAgenda?.base===agenda&&verifiedAgenda.day===day?verifiedAgenda.value:agenda;
  const evidence=useMemo(()=>activeAgenda&&zone?agendaDayEvidence({...activeAgenda,day,zone,now}):null,[activeAgenda,day,zone,now]);
- const context={projects,taskProjectLinks,schedules:activeAgenda?.schedules||[],now,preferredAreaId:preferredAreaId||null,agendaEvidence:evidence,declaredContext:capacity===null?null:'Capacidad declarada: '+capacity+' min.'};
+ const progressNodes=usePrivatePagedRows('progress_node_detail',profile,refreshKey);
+ const progressEdges=usePrivatePagedRows('progress_dependency',profile,refreshKey);
+ const progressReady=!progressNodes.loading&&!progressEdges.loading&&!progressNodes.localError&&!progressEdges.localError&&online;
+ const dependencyStates=useMemo(()=>{if(!progressReady)return null;const graph=buildProgressGraph(progressNodes.rows,progressEdges.rows);return Object.fromEntries(tasks.map(t=>[t.id,graph.state(t.id)]));},[tasks,progressReady,progressNodes.rows,progressEdges.rows]);
+ const dependencyBlocked=task=>!dependencyStates||['blocked','review','unavailable'].includes(dependencyStates[task.id]?.status);
+ const context={dependencyStates,projects,taskProjectLinks,schedules:activeAgenda?.schedules||[],now,preferredAreaId:preferredAreaId||null,agendaEvidence:evidence,declaredContext:capacity===null?null:'Capacidad declarada: '+capacity+' min.'};
  const proposal=useMemo(()=>{
    const base=proposeFocus({...context,tasks,goals,subgoals,contributionRelations,today:day,capacityMinutes:capacity,excludedIds:excluded.filter(id=>id!==manualFocus)});
    if(!manualFocus)return base;
@@ -138,7 +145,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    const rest=proposeFocus({...context,tasks,goals,subgoals,contributionRelations,today:day,capacityMinutes:first.remainingMinutes,excludedIds:[...excluded,manualFocus]});
    const next=[rest.focus,...rest.next].filter(Boolean).slice(0,2);
    return {...base,focus:first.focus,next,remainingMinutes:capacity===null?null:first.remainingMinutes-next.reduce((n,x)=>n+x.minutes,0)};
- },[tasks,goals,subgoals,contributionRelations,day,capacity,excluded,manualFocus,projects,taskProjectLinks,activeAgenda,evidence,now,preferredAreaId]);
+ },[tasks,goals,subgoals,contributionRelations,day,capacity,excluded,manualFocus,projects,taskProjectLinks,activeAgenda,evidence,now,preferredAreaId,dependencyStates]);
  const slot=useMemo(()=>activeAgenda&&zone&&windowDraft&&proposal.focus?suggestNextSlot({...activeAgenda,day,zone,now,windowMinutes:Number(windowDraft),durationMinutes:proposal.focus.minutes}):null,[activeAgenda,zone,day,now,windowDraft,proposal.focus]);
  const summary=useMemo(()=>summarizeDay(tasks,day,zone||'America/Havana'),[tasks,day,zone]);
  const execution=tasks.find(t=>t.id===executionId&&liveTask(t))||tasks.find(t=>t.status==='in_progress'&&liveTask(t));
@@ -147,7 +154,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
  const canSave=dataReady&&online&&planState==='ready'&&!busy;
  const acceptedIds=[plan?.focus_task_id,plan?.next_task_id,plan?.later_task_id].filter(Boolean);
  const save=async(decision)=>{
-   if(!canSave)return;
+   if(!canSave||(decision==='accepted'&&!progressReady))return;
    const selected=['rest','closed'].includes(decision)?[]:[proposal.focus,...proposal.next].filter(Boolean).map(x=>x.task.id);
    const intent=dailyPlanIntent({ownerId:profile.id,day,previous:plan,decision,taskIds:selected,capacity});
    const ok=await runAction(async()=>{const row=await appendDailyPlan(supabase,intent);setPlan(row);},'Decisión del día guardada.');
@@ -155,7 +162,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    if(ok&&decision==='rejected'){setManualFocus('');setExcludedIds(ids=>[...ids,...selected.slice(0,1)]);}
  };
  const transition=async(task,action)=>{
-   if(!dataReady||!online||busy||!task?.updated_at)return;
+   if(!dataReady||!online||busy||!task?.updated_at||(action==='start'&&dependencyBlocked(task)))return;
    const note=['partial','block','cancel','complete'].includes(action)?outcomeNote.trim():null;
    const previous=pendingExecution;
    const intent=previous&&previous.p_task_id===task.id&&previous.p_expected_updated_at===task.updated_at&&previous.p_action===action&&previous.p_note===(note||null)?previous:executionIntent(task,profile.id,action,note);
@@ -226,6 +233,8 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
  return <section className={'today-insight-card'+(concentrated&&execution?' today-planner-focus-mode':'')} aria-label="Propuesta de enfoque" style={{marginBottom:'1rem'}}>
    <div className="today-insight-heading"><div><span className="insight-kicker">PLANIFICADOR · PROPUESTA</span><h2>Una prioridad, dos siguientes</h2></div></div>
    <p className="muted">Lista orientativa; no reserva tiempo ni modifica compromisos de Agenda.</p>
+   {!progressReady&&<p role="status">Dependencias sin verificar. No se puede aceptar ni iniciar una nueva prioridad.</p>}
+   {progressReady&&tasks.filter(t=>liveTask(t)&&dependencyBlocked(t)).length>0&&<div><p>Acciones con requisitos pendientes o por revisar:</p><ul>{tasks.filter(t=>liveTask(t)&&dependencyBlocked(t)).map(t=><li key={t.id}>{t.action} — {dependencyStates[t.id]?.requirements.filter(r=>['pending','review'].includes(r.state)).map(r=>r.node?.title||'Requisito no disponible').join(', ')||'Estado no verificado'}</li>)}</ul><button type="button" className="text-button" onClick={()=>openProgress?.()}>Revisar mapa de progreso</button></div>}
    {planState==='loading'&&<p className="muted">Consultando decisiones guardadas…</p>}
    {planState==='error'&&<div><p className="form-error">No se pudo verificar el plan guardado. Las decisiones persistentes están desactivadas.</p><button type="button" className="text-button" disabled={!online||busy} onClick={()=>setRetry(n=>n+1)}>Volver a consultar el plan</button></div>}
    {!online&&<p className="muted">Sin conexión: las decisiones no se guardan.</p>}
@@ -248,11 +257,11 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    <div hidden={Boolean(concentrated&&execution)}>
    {plan?.decision==='rest'&&!restOverride?<><p>Descanso registrado. No se propondrán nuevas acciones hasta que decidas retomar.</p><button type="button" className="button" onClick={()=>setRestOverride(true)}>Retomar planificación</button></>:proposal.focus?<><p><strong>Prioridad propuesta: {proposal.focus.task.action}</strong></p><p>{proposal.focus.reason.join(' · ')}</p><details><summary>Los seis criterios de esta recomendación</summary><dl>{Object.entries(proposal.focus.criteria||{}).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl></details>
      {proposal.next.length>0&&<ol aria-label="Siguientes propuestas">{proposal.next.map((item,i)=><li key={item.task.id}>{'Siguiente '+(i+1)+': '+item.task.action+' — '+item.reason.join(' · ')}</li>)}</ol>}
-     <button type="button" className="button" disabled={!canSave} onClick={()=>save('accepted')}>Guardar plan propuesto</button>
-     {!execution&&proposal.focus.task.status==='todo'&&!(plan?.decision==='accepted'&&acceptedIds.includes(proposal.focus.task.id))&&<button type="button" className="button" disabled={!online||busy||!proposal.focus.task.updated_at} onClick={()=>transition(proposal.focus.task,'start')}>Empezar esta prioridad sin aceptar el plan completo</button>}
+     <button type="button" className="button" disabled={!canSave||!progressReady} onClick={()=>save('accepted')}>Guardar plan propuesto</button>
+     {!execution&&proposal.focus.task.status==='todo'&&!(plan?.decision==='accepted'&&acceptedIds.includes(proposal.focus.task.id))&&<button type="button" className="button" disabled={!online||busy||!proposal.focus.task.updated_at||dependencyBlocked(proposal.focus.task)} onClick={()=>transition(proposal.focus.task,'start')}>Empezar esta prioridad sin aceptar el plan completo</button>}
      <button type="button" className="text-button" disabled={!canSave} onClick={()=>save('rejected')}>Rechazar propuesta</button>
      <button type="button" className="text-button" onClick={()=>{setManualFocus('');setExcludedIds(ids=>[...ids,proposal.focus.task.id]);}}>Proponer otra acción</button>
-     {!execution&&plan?.decision==='accepted'&&acceptedIds.map(id=>tasks.find(t=>t.id===id)).filter(t=>liveTask(t)&&t.status==='todo').map((task,i)=><button type="button" className="button" key={task.id} disabled={!canSave||!task.updated_at} onClick={()=>start(task)}>{i===0?'Iniciar tarea del plan: ':'Elegir tarea del plan: '}{task.action}</button>)}
+     {!execution&&plan?.decision==='accepted'&&acceptedIds.map(id=>tasks.find(t=>t.id===id)).filter(t=>liveTask(t)&&t.status==='todo').map((task,i)=><button type="button" className="button" key={task.id} disabled={!canSave||!task.updated_at||dependencyBlocked(task)} onClick={()=>start(task)}>{i===0?'Iniciar tarea del plan: ':'Elegir tarea del plan: '}{task.action}</button>)}
    </>:<p>No hay una tarea elegible con el contexto indicado.</p>}
    <details><summary>Editar propuesta / Mi día cambió</summary>
      <label>Cuéntame qué cambió <textarea rows={3} maxLength={2000} value={changeText} onChange={event=>{setChangeText(event.target.value);setInterpretation(null);}} placeholder="Por ejemplo: Me quedan 45 minutos"/></label>
@@ -270,7 +279,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
        <button type="submit" className="button" disabled={!validDraft}>Recalcular propuesta</button>
      </form>
      <label>Área que quieres atender (opcional) <select value={preferredAreaId} onChange={event=>setPreferredAreaId(event.target.value)}><option value="">Sin preferencia de área</option>{areas.filter(a=>!a.archived_at&&!a.deleted_at&&a.status==='active').map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select></label>
-     <label>Elegir otra prioridad <select value={manualFocus} onChange={event=>setManualFocus(event.target.value)}><option value="">Recomendación inicial</option>{tasks.filter(liveTask).map(t=><option key={t.id} value={t.id}>{'Elegir: '+t.action}</option>)}</select></label>
+     <label>Elegir otra prioridad <select value={manualFocus} onChange={event=>setManualFocus(event.target.value)}><option value="">Recomendación inicial</option>{tasks.filter(t=>liveTask(t)&&!dependencyBlocked(t)).map(t=><option key={t.id} value={t.id}>{'Elegir: '+t.action}</option>)}</select></label>
      <p className="muted">Las tareas sin duración quedan fuera cuando indicas tiempo disponible. No se modifica ninguna tarea.</p>
      {capacity!==null&&<p>Tiempo declarado: {capacity} min · sin asignar: {proposal.remainingMinutes} min</p>}
      <button type="button" className="text-button" onClick={()=>{setCapacity(null);setDraft('');setExcludedIds([]);setManualFocus('');}}>Restablecer propuesta</button>

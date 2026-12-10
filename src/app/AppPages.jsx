@@ -34,11 +34,12 @@ export function AppPages({
   const [habitTarget,setHabitTarget]=useState(null);
   const openHabits=(id=null)=>{setHabitTarget(id?{ownerId:profile.id,id}:null);setMorePage('habits');setActivePage('more');};
   useEffect(()=>{if(activePage!=='more'||morePage!=='habits')setHabitTarget(null);},[activePage,morePage]);
+  const openProgress=()=>{setMorePage('progress');setActivePage('more');};
   const openPlannerAgenda=(draft=null)=>{setAgendaDraft(draft&&draft.ownerId===profile?.id?draft:null);setActivePage('agenda');};
   return (
     <>
       {activePage === 'agenda' && <AgendaPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} plannerDraft={agendaDraft?.ownerId===profile?.id?agendaDraft:null} consumePlannerDraft={()=>setAgendaDraft(null)} openHabits={openHabits} />}
-      {activePage === 'today' && <TodayPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} openPlannerAgenda={openPlannerAgenda} openHabits={openHabits} />}
+      {activePage === 'today' && <TodayPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} openPlannerAgenda={openPlannerAgenda} openHabits={openHabits} openProgress={openProgress} />}
       {activePage === 'inbox' && <InboxPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} />}
       {activePage === 'goals' && <GoalsPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
       {activePage === 'projects' && <ProjectsPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} />}
