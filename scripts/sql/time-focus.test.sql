@@ -7,8 +7,10 @@ INSERT INTO public.user_profile(id,auth_user_id,display_name) VALUES
  ('019a0000-0000-7000-8000-000000000092','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb92','Focus peer');
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0091"}',true);
-INSERT INTO public.focus_session(id,owner_user_id,mode,started_at,ended_at,elapsed_ms,outcome) VALUES
- ('019a0000-0000-7000-8000-000000000093','019a0000-0000-7000-8000-000000000091','focus',now()-interval '30 minutes',now(),1500000,'completed');
+INSERT INTO public.task(id,owner_user_id,created_by_user_id,action) VALUES
+ ('019a0000-0000-7000-8000-000000000090','019a0000-0000-7000-8000-000000000091','019a0000-0000-7000-8000-000000000091','Focus test task');
+INSERT INTO public.focus_session(id,owner_user_id,mode,started_at,ended_at,elapsed_ms,outcome,task_id) VALUES
+ ('019a0000-0000-7000-8000-000000000093','019a0000-0000-7000-8000-000000000091','focus',now()-interval '30 minutes',now(),1500000,'completed','019a0000-0000-7000-8000-000000000090');
 INSERT INTO public.focus_session(id,owner_user_id,mode,started_at,ended_at,elapsed_ms,outcome) VALUES
  ('019a0000-0000-7000-8000-000000000093','019a0000-0000-7000-8000-000000000091','focus',now()-interval '30 minutes',now(),1500000,'completed') ON CONFLICT(id) DO NOTHING;
 INSERT INTO public.focus_reminder(id,owner_user_id,title,kind,local_start,time_zone,recurrence) VALUES
@@ -19,6 +21,7 @@ INSERT INTO public.focus_reminder(id,owner_user_id,title,kind,local_start,time_z
 INSERT INTO public.focus_preference(owner_user_id,focus_minutes,break_minutes,show_in_app) VALUES ('019a0000-0000-7000-8000-000000000091',40,10,true);
 DO $test$ BEGIN
  IF (SELECT count(*) FROM public.focus_session)<>1 THEN RAISE EXCEPTION 'session retry duplicated'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.focus_session WHERE task_id='019a0000-0000-7000-8000-000000000090') THEN RAISE EXCEPTION 'task link missing'; END IF;
  IF (SELECT count(*) FROM public.focus_due_occurrence WHERE title='One-time alarm')<>1 OR
  (SELECT count(*) FROM public.focus_due_occurrence WHERE title='Daily reminder')<3 OR
  EXISTS(SELECT 1 FROM public.focus_due_occurrence WHERE title='Future') THEN RAISE EXCEPTION 'due occurrence mismatch'; END IF;
