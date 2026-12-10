@@ -15,3 +15,6 @@ Habit links to multiple goals, Today and Agenda advisory panel, direct habit rec
 
 ## Advanced slice
 CI 48430192773: 67 successful steps. Explicit habit feedback, private paginated history (500 rows/page, max 20,000), routine order and lifecycle, unified search, conservative Spanish habit text/local voice capture (editable draft only), adjacent set load changes and comparisons across completed sessions. Non-measured loads break comparability; volume is kg × repetitions. No remote provider. Pending full new CI and explicit session attendance reconciliation.
+
+## Attendance reconciliation
+DEV migration 20261209235958: explicit completed-session attendance confirmation RPC, checks RLS and existing daily observation, creates revision 1 only when absent, preserves partial/missed/exception and corrections. Transaction test covers replay, no overwrite, cross-owner denial. Session-to-habit foreign key is the source of association. No automatic attendance or goal completion. Status: pending final exact CI, merge and post-merge confirmation.
