@@ -24,7 +24,7 @@ DO $issue$ BEGIN
   IF has_function_privilege('authenticated','public.aria_dev_redeem_context_ticket(text)','execute')
      OR has_function_privilege('anon','public.aria_dev_issue_context_ticket(text)','execute')
      OR has_function_privilege('anon','public.aria_dev_revoke_context_tickets()','execute')
-     OR has_table_privilege('authenticated','private.aria_dev_context_ticket','select')
+     OR has_schema_privilege('authenticated','private','usage')
      THEN RAISE EXCEPTION 'unexpected privileges'; END IF;
   BEGIN PERFORM public.aria_dev_issue_context_ticket('all'); RAISE EXCEPTION 'unknown scope allowed';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
