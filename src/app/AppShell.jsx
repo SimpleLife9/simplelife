@@ -80,6 +80,8 @@ export function AppShell({
               <button type="button" className={morePage === 'tasks' ? 'selected' : ''} aria-current={morePage === 'tasks' ? 'page' : undefined} onClick={() => onMorePageChange('tasks')}>Tareas</button>
               <button type="button" className={morePage === 'notes' ? 'selected' : ''} aria-current={morePage === 'notes' ? 'page' : undefined} onClick={() => onMorePageChange('notes')}>Notas e ideas</button>
               <button type="button" className={morePage === 'lists' ? 'selected' : ''} aria-current={morePage === 'lists' ? 'page' : undefined} onClick={() => onMorePageChange('lists')}>Listas</button>
+              <button type="button" className={morePage === 'training' ? 'selected' : ''} aria-current={morePage === 'training' ? 'page' : undefined} onClick={() => onMorePageChange('training')}>Entrenamiento</button>
+              <button type="button" className={morePage === 'habits' ? 'selected' : ''} aria-current={morePage === 'habits' ? 'page' : undefined} onClick={() => onMorePageChange('habits')}>Hábitos</button>
               <button type="button" className={morePage === 'search' ? 'selected' : ''} aria-current={morePage === 'search' ? 'page' : undefined} onClick={() => onMorePageChange('search')}>Buscar</button>
             </nav>
           )}

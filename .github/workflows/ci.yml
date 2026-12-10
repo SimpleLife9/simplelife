@@ -180,6 +180,21 @@ jobs:
       - name: Test milestone ownership and confirmed planner patterns
         run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/planner-milestones-patterns.test.sql
 
+      - name: Test habits ownership, history and corrections
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/habits.test.sql
+
+      - name: Test training history, set corrections and isolation
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/workouts.test.sql
+
+      - name: Test atomic workout routine reuse and habit links
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/habit-links-routine.test.sql
+
+      - name: Test habit feedback, routine reordering and private search
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/habit-feedback-search-order.test.sql
+
+      - name: Test explicit training attendance without duplicates or overwrites
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/workout-attendance.test.sql
+
       - name: Test Protected Time to TaskSchedule conflict consent and audit in ephemeral local Postgres
         run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/agenda-protected-time-task-schedule-conflicts.test.sql
 

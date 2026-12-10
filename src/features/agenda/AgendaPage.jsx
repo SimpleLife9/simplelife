@@ -1,3 +1,4 @@
+import {HabitDayPanel} from '../habits/components/HabitDayPanel.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase.js';
 import { uuidv7 } from '../../lib/uuidv7.js';
@@ -1758,7 +1759,7 @@ export function AgendaPage(props) {
         </button>
       </nav>
       {panel === 'calendar'
-        ? <AgendaCalendarPage {...props} />
+        ? <><AgendaCalendarPage {...props} /><HabitDayPanel profile={props.profile} refreshKey={props.refreshKey} onOpen={props.openHabits} agenda/></>
         : panel === 'tasks'
           ? <TaskSchedulePage {...props} />
           : <ProtectedTimePage {...props} />}

@@ -3,13 +3,14 @@ import { supabase } from '../../lib/supabase.js';
 import { buildDashboardSnapshot } from '../../lib/dashboard.js';
 import { dateKeyInTimeZone, formatDate, formatDuration } from '../../lib/date-time.js';
 import { useRows } from '../../shared/hooks/useRows.js';
+import {HabitDayPanel} from '../habits/components/HabitDayPanel.jsx';
 import { PlannerFocus } from './components/PlannerFocus.jsx';
 import { TaskRow } from './components/TaskRow.jsx';
 import { SectionTitle } from '../../shared/components/SectionTitle.jsx';
 import { EmptyState } from '../../shared/components/EmptyState.jsx';
 import { completeTodayTask, rescheduleTodayTask } from './services/today-tasks.js';
 
-export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage, setMorePage, openPlannerAgenda }) {
+export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage, setMorePage, openPlannerAgenda, openHabits }) {
   const { rows: tasks, loading, localError } = useRows('task', profile, refreshKey, (query) => query
     .is('deleted_at', null)
     .order('priority', { ascending: true }).order('created_at', { ascending: false }));
@@ -73,6 +74,7 @@ export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage,
     {!profile.offlineOnly && <PlannerFocus key={profile.id} dataReady={!loading&&!localError&&!insightLoading&&!insightError} dataError={localError||insightError} tasks={tasks} goals={goals} subgoals={subgoals} projects={projects} taskProjectLinks={taskProjectLinks} areas={areas} contributionRelations={contributionRelations} today={today} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} openAgenda={openPlannerAgenda} />}
 
     <div className="today-insight-grid">
+      <HabitDayPanel profile={profile} refreshKey={refreshKey} onOpen={openHabits}/>
       <section className="today-insight-card today-progress-card" aria-label="Avance real de metas y proyectos">
         <div className="today-insight-heading">
           <div><span className="insight-kicker">AVANCE CON EVIDENCIA</span><h2>Metas y proyectos en marcha</h2></div>
