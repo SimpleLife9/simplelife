@@ -6652,6 +6652,16 @@ test('SL10: context is requested only after choosing a scope and can be cleared'
   expect(contextReads).toEqual(['eq.' + profile.id]);
   await page.getByRole('button', { name: 'Ocultar consulta' }).click();
   await expect(page.getByText('Tarea contextual de prueba')).toHaveCount(0);
+  await page.route('**/rest/v1/life_area?*', async route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('select') !== 'id,title') return route.fallback();
+    expect(query.get('owner_user_id')).toBe('eq.' + profile.id);
+    expect(query.get('limit')).toBe('20');
+    return route.fulfill({ json: [{ id: '019a0000-0000-7000-8000-0000000000ab', title: 'Área contextual de prueba' }] });
+  });
+  await page.getByRole('button', { name: 'Áreas de mi vida' }).click();
+  await page.getByRole('button', { name: 'Área contextual de prueba' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Objetivos' })).toBeVisible();
 });
 
 test('SL10: private task reviews require consent and support revocation', async ({ page }) => {

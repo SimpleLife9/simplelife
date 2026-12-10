@@ -49,7 +49,7 @@ export function AppPages({
       {activePage === 'projects' && <ProjectsPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} />}
       {activePage === 'spaces' && <SpacesPage profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
       {activePage === 'more' && morePage === 'focus' && <FocusPage key={profile.id} profile={profile} />}
-      {activePage === 'more' && morePage === 'aria' && <AriaContextPage key={profile.id} profile={profile} />}
+      {activePage === 'more' && morePage === 'aria' && <AriaContextPage key={profile.id} profile={profile} onOpen={openSearchResult} />}
       {activePage === 'more' && morePage === 'tasks' && <TasksPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
       {activePage === 'more' && morePage === 'notes' && <NotesPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
       {activePage === 'more' && morePage === 'statistics' && <StatisticsPage key={profile.id} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy}/>}
