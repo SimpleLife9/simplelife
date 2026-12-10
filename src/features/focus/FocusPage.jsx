@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {uuidv7} from '../../lib/uuidv7.js';
 import {supabase} from '../../lib/supabase.js';
 import {initialFocusState,focusStorageKey,decodeFocusState,focusTransition,settleFocus,remainingAt,formatDuration} from './timer.js';
@@ -13,6 +13,8 @@ export function FocusPage({profile}){
    catch{return initialFocusState();}
  });
  const [now,setNow]=useState(()=>Date.now());
+ const localState=useRef(state);
+ const mounted=useRef(false);
  const [mode,setMode]=useState('focus');
  const [tasks,setTasks]=useState([]);
  const [taskId,setTaskId]=useState('');
@@ -29,17 +31,45 @@ export function FocusPage({profile}){
  const [preferences,setPreferences]=useState(defaults);
  const onPreferences=useCallback(p=>setPreferences({countdown:10,stopwatch:0,focus:p.focus_minutes,break:p.break_minutes}),[]);
  useEffect(()=>{setMinutes(preferences[mode]);},[mode,preferences.focus,preferences.break]);
+ const update=useCallback(async(action)=>{
+   const change=()=>{
+     if(!mounted.current)return;
+     const time=Date.now();
+     let previous=localState.current;
+     try {previous=decodeFocusState(localStorage.getItem(key));}
+     catch {setError('No se pudo leer el temporizador guardado.');return;}
+     const settled=settleFocus(previous,time);
+     if(action?.type==='start'&&settled.active){
+       setError('Ya hay una sesión activa en otra pestaña.');
+     }
+     const matches=action?.type==='start'?!settled.active:action?.expectedId===settled.active?.id;
+     const next=action&&matches?focusTransition(settled,action,time):settled;
+     if(next!==previous){
+       try {localStorage.setItem(key,JSON.stringify(next));}
+       catch {setError('No se pudo guardar el temporizador. Comprueba el almacenamiento del navegador.');return;}
+     }
+     localState.current=next;setState(next);setNow(time);
+   };
+   try {
+     if(navigator.locks) await navigator.locks.request(key,change);
+     else if(!action) change();
+     else setError('Este navegador no permite coordinar el temporizador entre pestañas.');
+   } catch {if(mounted.current)setError('No se pudo coordinar el temporizador.');}
+ },[key]);
  useEffect(()=>{
-   try {localStorage.setItem(key,JSON.stringify(state));}
-   catch {setError('No se pudo guardar en este dispositivo. La sesión solo se conserva mientras esta pantalla esté abierta.');}
- },[key,state]);
- useEffect(()=>{
-   const sync=()=>{const t=Date.now();setNow(t);setState(s=>settleFocus(s,t));};
-   sync();const interval=setInterval(sync,250);
+   mounted.current=true;
+   const sync=()=>{void update();};
+   const tick=()=>{
+     const time=Date.now();setNow(time);
+     if(settleFocus(localState.current,time)!==localState.current)sync();
+   };
+   const receive=event=>{if(event.key===key||event.key===null)sync();};
+   sync();const interval=setInterval(tick,250);
    document.addEventListener('visibilitychange',sync);
-   return ()=>{clearInterval(interval);document.removeEventListener('visibilitychange',sync);};
- },[]);
- const dispatch=action=>{const t=Date.now();setNow(t);setState(s=>focusTransition(s,action,t));};
+   window.addEventListener('storage',receive);
+   return ()=>{mounted.current=false;clearInterval(interval);document.removeEventListener('visibilitychange',sync);window.removeEventListener('storage',receive);};
+ },[key,update]);
+ const dispatch=action=>{setError('');void update({...action,expectedId:localState.current.active?.id});};
  const active=state.active;
  const last=state.history[0];
  const selectMode=next=>{setMode(next);setMinutes(preferences[next]);};

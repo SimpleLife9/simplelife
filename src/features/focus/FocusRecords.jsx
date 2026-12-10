@@ -9,6 +9,7 @@ export function FocusRecords({profile,history,onPreferences}){
  const [pref,setPref]=useState({focus_minutes:25,break_minutes:5,show_in_app:true});
  const [title,setTitle]=useState(''),[kind,setKind]=useState('reminder'),[start,setStart]=useState(''),[tz,setTz]=useState(zone),[repeat,setRepeat]=useState('once');
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false);
+ const [rescheduling,setRescheduling]=useState(null);
  const alive=useRef(false), generation=useRef(0), inFlight=useRef(false);
  const load=useCallback(async()=>{
   const g=++generation.current;
@@ -33,7 +34,7 @@ export function FocusRecords({profile,history,onPreferences}){
  const action=async(fn,message)=>{
   if(inFlight.current)return;
   inFlight.current=true;setBusy(true);setError('');setNotice('');
-  try{await fn();if(alive.current){setNotice(message);await load();}}
+  try{await fn();if(alive.current){window.dispatchEvent(new Event('simplelife:focus-notices-changed'));setNotice(message);await load();}}
   catch(e){if(alive.current)setError(e.message||'No se confirmó la operación.');}
   finally{inFlight.current=false;if(alive.current)setBusy(false);}
  };
@@ -58,6 +59,19 @@ export function FocusRecords({profile,history,onPreferences}){
   const {data,error}=await supabase.from('focus_reminder').update({cancelled_at:new Date().toISOString()}).eq('id',r.id).eq('owner_user_id',profile.id).select('id');
   if(error||data?.length!==1)throw error||new Error('No se confirmó la cancelación.');
  },'Aviso cancelado.');};
+ const reschedule=(event,reminder)=>{
+  event.preventDefault();
+  const fields=new FormData(event.currentTarget);
+  const replacementId=uuidv7();
+  return action(async()=>{
+   const {data,error}=await supabase.rpc('reschedule_focus_reminder',{
+    p_reminder_id:reminder.id,p_replacement_id:replacementId,
+    p_local_start:fields.get('start'),p_time_zone:fields.get('zone').trim(),
+   });
+   if(error||data!==replacementId)throw error||new Error('No se confirmó la reprogramación.');
+   setRescheduling(null);
+  },'Aviso reprogramado.');
+ };
  const savePref=e=>{e.preventDefault();action(async()=>{
   const initial=await supabase.from('focus_preference').insert({owner_user_id:profile.id,...pref});
   if(initial.error&&initial.error.code!=='23505')throw initial.error;
@@ -80,7 +94,16 @@ export function FocusRecords({profile,history,onPreferences}){
    <button className="button button-primary" disabled={busy}>Guardar aviso</button>
   </form>
   {pref.show_in_app&&due.length>0&&<div role="status"><h3>Avisos pendientes ({due.length})</h3><ul className="space-rows">{due.map(r=><li key={r.reminder_id+':'+r.occurrence_at}><div><strong>{r.title}</strong><small>{new Date(r.occurrence_at).toLocaleString()}</small></div><button type="button" disabled={busy} onClick={()=>acknowledge(r)}>Reconocer aviso</button></li>)}</ul></div>}
-  <ul className="space-rows">{reminders.map(r=><li key={r.id}><div><strong>{r.title}</strong><small>{r.local_start.replace('T',' ')} · {r.time_zone} · {r.recurrence}</small></div><button type="button" disabled={busy} onClick={()=>cancel(r)}>Cancelar aviso</button></li>)}</ul>
+  <ul className="space-rows">{reminders.map(r=><li key={r.id}>
+   <div><strong>{r.title}</strong><small>{r.local_start.replace('T',' ')} · {r.time_zone} · {r.recurrence}</small></div>
+   <button type="button" disabled={busy} onClick={()=>setRescheduling(r.id)}>Reprogramar aviso</button>
+   <button type="button" disabled={busy} onClick={()=>cancel(r)}>Cancelar aviso</button>
+   {rescheduling===r.id&&<form className="space-form" onSubmit={event=>reschedule(event,r)}>
+    <label>Nueva fecha y hora<input type="datetime-local" name="start" required defaultValue={r.local_start.replace(' ','T').slice(0,16)}/></label>
+    <label>Nueva zona horaria IANA<input name="zone" required maxLength={80} defaultValue={r.time_zone}/></label>
+    <button disabled={busy}>Confirmar cambio</button><button type="button" onClick={()=>setRescheduling(null)}>Volver</button>
+   </form>}
+  </li>)}</ul>
   </section>
   <section className="content-card"><h2>Preferencias de concentración</h2><form className="space-form" onSubmit={savePref}>
    <label>Minutos de enfoque<input type="number" min="1" max="1440" required value={pref.focus_minutes} onChange={e=>setPref(p=>({...p,focus_minutes:Number(e.target.value)}))}/></label>

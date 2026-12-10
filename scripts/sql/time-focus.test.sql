@@ -52,6 +52,15 @@ UPDATE public.focus_reminder SET cancelled_at=now() WHERE title='Daily reminder'
 DO $test$ BEGIN IF EXISTS(SELECT 1 FROM public.focus_due_occurrence WHERE title='Daily reminder') THEN RAISE EXCEPTION 'cancelled reminder visible'; END IF; END $test$;
 RESET ROLE;
 SET LOCAL ROLE authenticated;
+SELECT public.reschedule_focus_reminder(
+ '019a0000-0000-7000-8000-000000000096','019a0000-0000-7000-8000-0000000000a4',
+ '2031-01-01 09:00','America/New_York'
+);
+DO $test$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.focus_reminder WHERE id='019a0000-0000-7000-8000-000000000096' AND cancelled_at IS NOT NULL)
+ OR NOT EXISTS(SELECT 1 FROM public.focus_reminder WHERE id='019a0000-0000-7000-8000-0000000000a4' AND cancelled_at IS NULL AND local_start='2031-01-01 09:00')
+ THEN RAISE EXCEPTION 'reschedule did not replace the reminder'; END IF;
+END $test$;
 SELECT set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb92"}',true);
 DO $test$ BEGIN
  IF EXISTS(SELECT 1 FROM public.focus_session) OR EXISTS(SELECT 1 FROM public.focus_reminder) OR EXISTS(SELECT 1 FROM public.focus_due_occurrence) OR EXISTS(SELECT 1 FROM public.focus_reminder_receipt) OR EXISTS(SELECT 1 FROM public.focus_preference) THEN RAISE EXCEPTION 'private focus data leaked'; END IF;

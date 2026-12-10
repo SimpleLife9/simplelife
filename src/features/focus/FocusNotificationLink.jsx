@@ -31,10 +31,12 @@ export function FocusNotificationLink({ profileId, onOpen }) {
     refresh();
     const interval = window.setInterval(refresh, 30_000);
     document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('simplelife:focus-notices-changed', refresh);
     return () => {
       active = false;
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('simplelife:focus-notices-changed', refresh);
     };
   }, [profileId]);
 

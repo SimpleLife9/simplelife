@@ -6571,3 +6571,27 @@ test('SL09: stopwatch survives navigation and explicit cloud save is idempotent'
  expect(calls[0][0].id).toBe(calls[1][0].id);
  expect(calls[0][0].mode).toBe('stopwatch');
 });
+
+test('SL09: two tabs share one timer and observe changes without reloading', async ({ page, context }) => {
+  const peer = await context.newPage();
+  await Promise.all([mockSupabaseSession(page), mockSupabaseSession(peer)]);
+  await page.goto('/');
+  await page.getByLabel('Correo electrónico').fill(authUser.email);
+  await page.getByLabel('Contraseña').fill('not-a-real-password');
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  const openFocus = async (tab) => {
+    await tab.getByRole('navigation', { name: 'Navegación principal' })
+      .getByRole('button', { name: 'Más', exact: true }).click();
+    await tab.getByRole('button', { name: 'Tiempo y concentración', exact: true }).click();
+  };
+  await openFocus(page);
+  await peer.goto('/');
+  await openFocus(peer);
+  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+  await expect(peer.getByRole('timer')).toBeVisible();
+  await peer.getByRole('button', { name: 'Pausar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reanudar', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Terminar sesión', exact: true }).click();
+  await expect(peer.getByRole('timer')).toHaveCount(0);
+  await expect(peer.getByText('1 registros locales')).toBeVisible();
+});
