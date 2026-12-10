@@ -1,3 +1,5 @@
+-- Explicit atomic boundary for Supabase CLI migration up; same DDL already applied atomically in DEV.
+BEGIN;
 -- SL-05: stable identity, owner-scoped dependencies and serialized cycle validation.
 CREATE TABLE public.progress_node(
  id uuid PRIMARY KEY CHECK((get_byte(uuid_send(id),6)>>4)=7 AND (get_byte(uuid_send(id),8)&192)=128),
@@ -141,3 +143,4 @@ UNION ALL SELECT n.id,n.owner_user_id,n.entity_type,m.title,m.status,(p.deleted_
 UNION ALL SELECT n.id,n.owner_user_id,n.entity_type,t.action,t.status,(t.deleted_at IS NOT NULL OR t.archived_at IS NOT NULL),(t.status='completed' AND t.completion_outcome='complete') FROM public.progress_node n JOIN public.task t ON t.id=n.id AND n.entity_type='task';
 REVOKE ALL ON public.progress_node_detail FROM PUBLIC,anon,authenticated,service_role;
 GRANT SELECT ON public.progress_node_detail TO authenticated;
+COMMIT;
