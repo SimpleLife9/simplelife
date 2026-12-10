@@ -14,3 +14,13 @@ test('route is prerequisite-first, shared identity appears once, suggested branc
  assert.deepEqual(graph.route('a').steps.map(x=>x.id),['d','b','c','a']);assert.equal(graph.wouldCycle('d','a'),true);assert.equal(graph.wouldCycle('e','d'),false);
 });
 test('corrupt cyclic graph and bounded traversal fail closed',()=>{const graph=buildProgressGraph([node('a'),node('b')],[edge('a','b'),edge('b','a')]);assert.equal(graph.route('a').incomplete,true);assert.equal(graph.route('a',1).incomplete,true);});
+
+test('alternatives are OR within group, AND between groups; suggested alternatives never satisfy',()=>{
+ const nodes=[node('a'),node('b',true),node('c')],edges=[{...edge('a','b'),alternative_group:'Ruta'},{...edge('a','c'),alternative_group:'Ruta'}];
+ const c={id:'money',dependent_node_id:'a',prerequisite_node_id:null,status:'confirmed',condition_state:'pending'};
+ assert.equal(buildProgressGraph(nodes,edges).state('a').status,'ready');
+ assert.equal(buildProgressGraph(nodes,edges,[c]).state('a').status,'blocked');
+ assert.equal(buildProgressGraph(nodes,edges,[{...c,alternative_group:'Ruta'}]).state('a').status,'ready');
+ assert.equal(buildProgressGraph(nodes,[{...edges[0],status:'suggested'},edges[1]],[{...c,status:'suggested',condition_state:'suggested'}]).state('a').status,'blocked');
+ assert.equal(buildProgressGraph(nodes,edges,[{...c,condition_state:'review'}]).state('a').status,'review');
+});

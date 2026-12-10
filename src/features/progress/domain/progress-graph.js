@@ -1,6 +1,6 @@
 export const kinds={goal:'Meta',subgoal:'Submeta',project:'Proyecto',milestone:'Hito',task:'Tarea'};
 export const edgeLabels={suggested:'Sugerida',confirmed:'Confirmada',rejected:'Rechazada',withdrawn:'Retirada'};
-export function buildProgressGraph(nodes,dependencies){
+export function buildProgressGraph(nodes,dependencies,manualRequirements=[]){
  const byId=new Map(nodes.map(n=>[n.id,n]));
  const byDependent=new Map(),byPrerequisite=new Map();
  for(const e of dependencies){
@@ -15,11 +15,16 @@ export function buildProgressGraph(nodes,dependencies){
   if(!node||node.unavailable||node.status==='cancelled'||node.satisfied==null)return 'review';
   return node.satisfied?'satisfied':'pending';
  };
+ const manualByNode=new Map();
+ for(const r of manualRequirements){if(r.prerequisite_node_id!=null||!['suggested','confirmed'].includes(r.status))continue;if(!manualByNode.has(r.dependent_node_id))manualByNode.set(r.dependent_node_id,[]);manualByNode.get(r.dependent_node_id).push(r);}
  const state=id=>{
   const node=byId.get(id);const requirements=(byDependent.get(id)||[]).map(edge=>({edge,node:byId.get(edge.prerequisite_node_id)||null,state:condition(edge)}));
-  const blocked=requirements.filter(x=>x.state==='pending'),review=requirements.filter(x=>x.state==='review'),suggestions=requirements.filter(x=>x.state==='suggested');
+  requirements.push(...(manualByNode.get(id)||[]).map(edge=>({edge,node:null,manual:true,state:edge.condition_state||'review'})));
+  const buckets=new Map();for(const r of requirements.filter(x=>x.state!=='suggested')){const key=r.edge.alternative_group?'group:'+r.edge.alternative_group:'id:'+r.edge.id;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(r);}
+  const groups=[...buckets].map(([key,members])=>({key,members,state:members.some(x=>x.state==='satisfied')?'satisfied':members.some(x=>x.state==='review')?'review':'pending'}));
+  const blocked=groups.filter(x=>x.state==='pending').flatMap(x=>x.members),review=groups.filter(x=>x.state==='review').flatMap(x=>x.members),suggestions=requirements.filter(x=>x.state==='suggested');
   const status=!node||node.unavailable||node.status==='cancelled'?'unavailable':node.satisfied?'completed':blocked.length?'blocked':review.length?'review':suggestions.length?'recommended':'ready';
-  return {status,requirements,blocked,review,suggestions};
+  return {status,requirements,groups,blocked,review,suggestions};
  };
  const route=(target,limit=300)=>{
   const result=[],seen=new Set(),visiting=new Set();let incomplete=false;

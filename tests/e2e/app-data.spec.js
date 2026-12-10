@@ -52,7 +52,7 @@ const preference = {
 async function mockSupabaseSession(page, initialData = {}) {
   const dailyPlanDecisions = [];
   const executionEvents = [];
-  const phase4Rows=Object.fromEntries(['habit','habit_revision','habit_log','habit_goal_link','habit_pattern_feedback','workout_exercise','workout_routine','workout_routine_item','workout_session','workout_session_exercise','workout_set_log','progress_dependency','progress_dependency_history','progress_node_detail'].map(t=>[t,[...(initialData[t]||[])]]));
+  const phase4Rows=Object.fromEntries(['habit','habit_revision','habit_log','habit_goal_link','habit_pattern_feedback','workout_exercise','workout_routine','workout_routine_item','workout_session','workout_session_exercise','workout_set_log','progress_dependency','progress_dependency_history','progress_node_detail','progress_condition','progress_condition_history','progress_requirement_state'].map(t=>[t,[...(initialData[t]||[])]]));
   const milestoneRows=[...(initialData.projectMilestones||[])];
   let plannerSetting=null;
   const insertedTasks = [];
@@ -383,6 +383,10 @@ async function mockSupabaseSession(page, initialData = {}) {
       const rows=[...explicit.filter(x=>!fromTasks.some(t=>t.id===x.id)),...fromTasks];
       await json(200,rows.filter(x=>x.owner_user_id===profile.id));return;
     }
+    if(url.pathname==='/rest/v1/progress_requirement_state'&&method==='GET'){
+      const rows=phase4Rows.progress_condition.filter(x=>['confirmed','suggested'].includes(x.status)).map(x=>({...x,prerequisite_node_id:null,condition_state:x.status==='suggested'?'suggested':!x.observed_on?'review':x.comparison==='manual'?x.observed_state:(x.comparison==='gte'?Number(x.observed_value)>=Number(x.target_value):Number(x.observed_value)<=Number(x.target_value))?'satisfied':'pending'}));
+      await json(200,rows);return;
+    }
     const phase4Table=url.pathname.split('/').at(-1);
     if(Object.hasOwn(phase4Rows,phase4Table)){
       const rows=phase4Rows[phase4Table];
@@ -393,10 +397,12 @@ async function mockSupabaseSession(page, initialData = {}) {
         if(phase4Table==='habit'){row.status??='active';row.version=1;phase4Rows.habit_revision.push({habit_id:row.id,owner_user_id:row.owner_user_id,version:1,effective_on:await todayInBrowserHavana(page),snapshot:{...row}});}
         if(phase4Table==='habit_log'){row.scheduled=true;row.habit_version=1;}
         if(phase4Table==='workout_set_log')row.status??='recorded';
+        if(phase4Table==='progress_condition'){row.revision=1;row.updated_at=new Date().toISOString();}
         if(phase4Table==='progress_dependency'){row.revision=1;row.updated_at=new Date().toISOString();phase4Rows.progress_dependency_history.push({dependency_id:row.id,owner_user_id:row.owner_user_id,revision:1,status:row.status,changed_at:row.updated_at});}
         rows.push(row);await json(201,[{id:row.id}]);return;
       }
-      if(method==='PATCH'){matched.forEach(row=>{Object.assign(row,request.postDataJSON(),{updated_at:new Date().toISOString()});if(phase4Table==='progress_dependency'){row.revision++;phase4Rows.progress_dependency_history.push({dependency_id:row.id,owner_user_id:row.owner_user_id,revision:row.revision,status:row.status,changed_at:row.updated_at});}});await json(200,matched.map(row=>({id:row.id})));return;}
+      if(method==='PATCH'){matched.forEach(row=>{Object.assign(row,request.postDataJSON(),{updated_at:new Date().toISOString()});if(phase4Table==='progress_condition')row.revision++;
+        if(phase4Table==='progress_dependency'){row.revision++;phase4Rows.progress_dependency_history.push({dependency_id:row.id,owner_user_id:row.owner_user_id,revision:row.revision,status:row.status,changed_at:row.updated_at});}});await json(200,matched.map(row=>({id:row.id})));return;}
     }
     if (url.pathname === '/rest/v1/planner_execution_event' && method === 'GET') {
       await json(200,executionEvents.filter(row=>row.owner_user_id===profile.id));return;

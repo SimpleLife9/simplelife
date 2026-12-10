@@ -131,8 +131,10 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
  const evidence=useMemo(()=>activeAgenda&&zone?agendaDayEvidence({...activeAgenda,day,zone,now}):null,[activeAgenda,day,zone,now]);
  const progressNodes=usePrivatePagedRows('progress_node_detail',profile,refreshKey);
  const progressEdges=usePrivatePagedRows('progress_dependency',profile,refreshKey);
- const progressReady=!progressNodes.loading&&!progressEdges.loading&&!progressNodes.localError&&!progressEdges.localError&&online;
- const dependencyStates=useMemo(()=>{if(!progressReady)return null;const graph=buildProgressGraph(progressNodes.rows,progressEdges.rows);return Object.fromEntries(tasks.map(t=>[t.id,graph.state(t.id)]));},[tasks,progressReady,progressNodes.rows,progressEdges.rows]);
+ const progressRequirements=usePrivatePagedRows('progress_requirement_state',profile,refreshKey);
+ const progressConditions=usePrivatePagedRows('progress_condition',profile,refreshKey);
+ const progressReady=[progressNodes,progressEdges,progressRequirements,progressConditions].every(x=>!x.loading&&!x.localError)&&online;
+ const dependencyStates=useMemo(()=>{if(!progressReady)return null;const graph=buildProgressGraph(progressNodes.rows,progressEdges.rows,progressRequirements.rows);return Object.fromEntries(tasks.map(t=>[t.id,graph.state(t.id)]));},[tasks,progressReady,progressNodes.rows,progressEdges.rows,progressRequirements.rows]);
  const dependencyBlocked=task=>!dependencyStates||['blocked','review','unavailable'].includes(dependencyStates[task.id]?.status);
  const context={dependencyStates,projects,taskProjectLinks,schedules:activeAgenda?.schedules||[],now,preferredAreaId:preferredAreaId||null,agendaEvidence:evidence,declaredContext:capacity===null?null:'Capacidad declarada: '+capacity+' min.'};
  const proposal=useMemo(()=>{
@@ -234,7 +236,7 @@ export function PlannerFocus({tasks,goals,subgoals,projects=[],taskProjectLinks=
    <div className="today-insight-heading"><div><span className="insight-kicker">PLANIFICADOR · PROPUESTA</span><h2>Una prioridad, dos siguientes</h2></div></div>
    <p className="muted">Lista orientativa; no reserva tiempo ni modifica compromisos de Agenda.</p>
    {!progressReady&&<p role="status">Dependencias sin verificar. No se puede aceptar ni iniciar una nueva prioridad.</p>}
-   {progressReady&&tasks.filter(t=>liveTask(t)&&dependencyBlocked(t)).length>0&&<div><p>Acciones con requisitos pendientes o por revisar:</p><ul>{tasks.filter(t=>liveTask(t)&&dependencyBlocked(t)).map(t=><li key={t.id}>{t.action} — {dependencyStates[t.id]?.requirements.filter(r=>['pending','review'].includes(r.state)).map(r=>r.node?.title||'Requisito no disponible').join(', ')||'Estado no verificado'}</li>)}</ul><button type="button" className="text-button" onClick={()=>openProgress?.()}>Revisar mapa de progreso</button></div>}
+   {progressReady&&tasks.filter(t=>liveTask(t)&&dependencyBlocked(t)).length>0&&<div><p>Acciones con requisitos pendientes o por revisar:</p><ul>{tasks.filter(t=>liveTask(t)&&dependencyBlocked(t)).map(t=><li key={t.id}>{t.action} — {[...(dependencyStates[t.id]?.blocked||[]),...(dependencyStates[t.id]?.review||[])].map(r=>r.node?.title||progressConditions.rows.find(c=>c.id===r.edge.id)?.title||'Requisito no disponible').join(', ')||'Estado no verificado'}</li>)}</ul><button type="button" className="text-button" onClick={()=>openProgress?.()}>Revisar mapa de progreso</button></div>}
    {planState==='loading'&&<p className="muted">Consultando decisiones guardadas…</p>}
    {planState==='error'&&<div><p className="form-error">No se pudo verificar el plan guardado. Las decisiones persistentes están desactivadas.</p><button type="button" className="text-button" disabled={!online||busy} onClick={()=>setRetry(n=>n+1)}>Volver a consultar el plan</button></div>}
    {!online&&<p className="muted">Sin conexión: las decisiones no se guardan.</p>}
