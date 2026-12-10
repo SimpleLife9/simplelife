@@ -6408,3 +6408,22 @@ test('Progress graph: suggested prerequisite does not block until confirmed, the
  await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Hoy'}).click();
  await expect(planner.getByText('Prioridad propuesta: Preparar requisito previo',{exact:true})).toBeVisible();await expect(planner.getByText(/Publicar proyecto pendiente — Preparar requisito previo/)).toBeVisible();
 });
+
+test('Progress conditions require evidence, named alternatives and optional accessible graphical route',async({page})=>{
+ const day=await todayInBrowserHavana(page);
+ const a={id:'00000000-0000-7000-8000-000000000921',owner_user_id:profile.id,created_by_user_id:profile.id,action:'Lanzar tienda',status:'todo',priority:1,due_date:day,estimated_duration_minutes:20,archived_at:null,deleted_at:null,created_at:'2026-11-19T12:00:00Z',updated_at:'2026-11-19T12:00:00Z'};
+ const b={...a,id:'00000000-0000-7000-8000-000000000922',action:'Conseguir permiso',priority:2};
+ const relation={id:'00000000-0000-7000-8000-000000000923',owner_user_id:profile.id,dependent_node_id:a.id,prerequisite_node_id:b.id,status:'confirmed',rationale:'Permiso o capital alternativo',alternative_group:'Vía A',revision:1};
+ await mockSupabaseSession(page,{tasks:[a,b],progress_dependency:[relation]});await page.goto('/');await page.getByLabel('Correo electrónico').fill(authUser.email);await page.getByLabel('Contraseña').fill('not-a-real-password');await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();await page.getByRole('button',{name:'Progreso',exact:true}).click();
+ const route=page.getByRole('region',{name:'Ruta y requisitos'});await route.getByRole('combobox',{name:'Objetivo de la ruta',exact:true}).selectOption(a.id);
+ await expect(route.getByText(/Bloqueada por requisito pendiente/).first()).toBeVisible();
+ await route.getByText('Explorar árbol gráfico',{exact:true}).click();await expect(route.getByRole('img',{name:'Árbol de requisitos confirmados'})).toBeVisible();
+ const conditions=route.getByRole('region',{name:'Condiciones verificables'});await conditions.getByText('Proponer condición',{exact:true}).click();
+ await conditions.getByLabel('Nombre de condición',{exact:true}).fill('Capital alternativo');await conditions.getByLabel('Motivo de la condición',{exact:true}).fill('Financiar con fondos propios');await conditions.getByLabel('Valor objetivo',{exact:true}).fill('100');await conditions.getByLabel('Grupo alternativo de la condición',{exact:true}).fill('Vía A');await conditions.getByRole('button',{name:'Guardar condición sugerida'}).click();
+ await conditions.getByRole('button',{name:'Revisar condición'}).click();await conditions.getByRole('button',{name:'Confirmar condición'}).click();
+ const detail=conditions.getByRole('article',{name:'Detalle de condición'});await expect(detail.getByText(/Confirmada · Revisar evidencia/)).toBeVisible();
+ await detail.getByLabel('Valor observado (USD)',{exact:true}).fill('120');await detail.getByLabel('Fuente o evidencia',{exact:true}).fill('Confirmación manual del saldo');await detail.getByLabel('Fecha de observación',{exact:true}).fill(day);await detail.getByRole('button',{name:'Registrar evidencia manual'}).click();
+ await expect(route.getByText(/Alternativas «Vía A» · Una opción satisfecha/)).toBeVisible();await expect(detail.getByText(/Confirmada · Satisfecho/)).toBeVisible();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Hoy'}).click();await expect(page.getByRole('region',{name:'Propuesta de enfoque'}).getByText('Prioridad propuesta: Lanzar tienda',{exact:true})).toBeVisible();
+});

@@ -13,3 +13,6 @@ Migration 20261210012918, 46 DEV migrations. Named group scoped to dependent: OR
 
 ## Exploration and concurrency
 Optional bounded graph layout with accessible route list, confirmed edges and alternative styling. Local suggestions are derived only from existing goal/subgoal and project/milestone structure, with explicit explanation that membership alone is not proof of a prerequisite; accept as suggestion or reject persistently, never automatically confirm. Added real two-connection PostgreSQL CI test observing actual lock wait then rejecting reverse edge. Still requires CI result. No remote ARIA call in SL-05.
+
+## Final hardening
+Migration 20261210013429 isolates individually required manual criteria from entity relationships even if identifiers collide. DEV now 47 migrations. End-to-end acceptance covers creating an alternative money condition, explicit confirmation, manual evidence, unlocking and diagram. Full CI and merge remain mandatory.

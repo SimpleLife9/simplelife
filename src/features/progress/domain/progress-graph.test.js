@@ -24,3 +24,9 @@ test('alternatives are OR within group, AND between groups; suggested alternativ
  assert.equal(buildProgressGraph(nodes,[{...edges[0],status:'suggested'},edges[1]],[{...c,status:'suggested',condition_state:'suggested'}]).state('a').status,'blocked');
  assert.equal(buildProgressGraph(nodes,edges,[{...c,condition_state:'review'}]).state('a').status,'review');
 });
+
+test('manual and entity requirements with equal UUIDs are independently mandatory',()=>{
+ const nodes=[node('a'),node('b',true)],e=edge('a','b');
+ const manual={id:e.id,dependent_node_id:'a',prerequisite_node_id:null,status:'confirmed',condition_state:'pending'};
+ assert.equal(buildProgressGraph(nodes,[e],[manual]).state('a').status,'blocked');
+});

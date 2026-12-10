@@ -52,7 +52,7 @@ UPDATE public.task SET status='in_progress' WHERE id='019a0000-0000-7000-8000-00
 UPDATE public.task SET status='todo' WHERE id='019a0000-0000-7000-8000-000000000015';
 UPDATE public.progress_condition SET observed_on=CURRENT_DATE-2,valid_until=CURRENT_DATE-1 WHERE id='019a0000-0000-7000-8000-000000000202';
 DO $t$ BEGIN
- IF (SELECT group_state FROM public.progress_requirement_group_state WHERE group_key='id:019a0000-0000-7000-8000-000000000202')<>'review' THEN RAISE EXCEPTION 'Expired evidence credited';END IF;
+ IF (SELECT group_state FROM public.progress_requirement_group_state WHERE group_key='condition:019a0000-0000-7000-8000-000000000202')<>'review' THEN RAISE EXCEPTION 'Expired evidence credited';END IF;
  IF (SELECT count(*) FROM public.progress_condition_history)<>4 THEN RAISE EXCEPTION 'Condition audit missing';END IF;
  BEGIN UPDATE public.task SET status='in_progress' WHERE id='019a0000-0000-7000-8000-000000000015';RAISE EXCEPTION 'Expired condition accepted';EXCEPTION WHEN check_violation THEN NULL;END;
 END $t$;

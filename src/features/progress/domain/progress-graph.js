@@ -20,7 +20,7 @@ export function buildProgressGraph(nodes,dependencies,manualRequirements=[]){
  const state=id=>{
   const node=byId.get(id);const requirements=(byDependent.get(id)||[]).map(edge=>({edge,node:byId.get(edge.prerequisite_node_id)||null,state:condition(edge)}));
   requirements.push(...(manualByNode.get(id)||[]).map(edge=>({edge,node:null,manual:true,state:edge.condition_state||'review'})));
-  const buckets=new Map();for(const r of requirements.filter(x=>x.state!=='suggested')){const key=r.edge.alternative_group?'group:'+r.edge.alternative_group:'id:'+r.edge.id;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(r);}
+  const buckets=new Map();for(const r of requirements.filter(x=>x.state!=='suggested')){const key=r.edge.alternative_group?'group:'+r.edge.alternative_group:(r.manual?'condition:':'id:')+r.edge.id;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(r);}
   const groups=[...buckets].map(([key,members])=>({key,members,state:members.some(x=>x.state==='satisfied')?'satisfied':members.some(x=>x.state==='review')?'review':'pending'}));
   const blocked=groups.filter(x=>x.state==='pending').flatMap(x=>x.members),review=groups.filter(x=>x.state==='review').flatMap(x=>x.members),suggestions=requirements.filter(x=>x.state==='suggested');
   const status=!node||node.unavailable||node.status==='cancelled'?'unavailable':node.satisfied?'completed':blocked.length?'blocked':review.length?'review':suggestions.length?'recommended':'ready';
