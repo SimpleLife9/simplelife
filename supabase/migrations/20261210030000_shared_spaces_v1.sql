@@ -339,7 +339,17 @@ GRANT INSERT,UPDATE,DELETE ON public.shared_task,public.shared_list,public.share
 CREATE POLICY shared_space_select ON public.shared_space FOR SELECT TO authenticated USING(public.space_action_allowed(id,'view','space',id));
 -- Only membership identifiers/roles are shared; private user_profile remains owner-only.
 CREATE POLICY space_member_select ON public.space_member FOR SELECT TO authenticated USING(profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid()) OR public.space_action_allowed(space_id,'administer','space',space_id) OR (status='active' AND public.space_action_allowed(space_id,'view','space',space_id)));
-CREATE POLICY space_invitation_select ON public.space_invitation FOR SELECT TO authenticated USING(invitee_email=lower(auth.jwt()->>'email') OR public.space_action_allowed(space_id,'administer','space',space_id));
+-- Read invitations only when the authenticated account's actual email is verified.
+CREATE FUNCTION public.space_invitation_matches_email(p_email text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $
+ SELECT EXISTS(SELECT 1 FROM auth.users u JOIN public.user_profile p ON p.auth_user_id=u.id
+ WHERE u.id=auth.uid() AND u.email_confirmed_at IS NOT NULL AND p.account_status='active'
+ AND lower(btrim(u.email))=p_email)
+$;
+ALTER FUNCTION public.space_invitation_matches_email(text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.space_invitation_matches_email(text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.space_invitation_matches_email(text) TO authenticated;
+CREATE POLICY space_invitation_select ON public.space_invitation FOR SELECT TO authenticated USING(public.space_invitation_matches_email(invitee_email) OR public.space_action_allowed(space_id,'administer','space',space_id));
 CREATE POLICY space_acl_select ON public.space_object_acl FOR SELECT TO authenticated USING(public.space_action_allowed(space_id,'administer','space',space_id) OR (subject_profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid() AND account_status='active') AND public.space_action_allowed(space_id,'view','space',space_id)));
 CREATE POLICY shared_task_select ON public.shared_task FOR SELECT TO authenticated USING(public.space_action_allowed(space_id,'view','task',id));
 CREATE POLICY shared_task_insert ON public.shared_task FOR INSERT TO authenticated WITH CHECK(created_by_profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid()) AND public.space_action_allowed(space_id,'create','task',id) AND (assignee_profile_id IS NULL OR (public.space_action_allowed(space_id,'assign','task',id) AND EXISTS(SELECT 1 FROM public.space_member m WHERE m.space_id=shared_task.space_id AND m.profile_id=shared_task.assignee_profile_id AND m.status='active'))));
