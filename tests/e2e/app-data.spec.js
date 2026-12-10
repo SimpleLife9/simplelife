@@ -6629,3 +6629,27 @@ test('SL09: private reminder indicator opens focus and honors saved preference',
   await expect(indicator).toHaveCount(0);
   expect(preference.show_in_app).toBe(false);
 });
+
+test('SL10: context is requested only after choosing a scope and can be cleared', async ({ page }) => {
+  await mockSupabaseSession(page);
+  const contextReads = [];
+  await page.route('**/rest/v1/task?*', async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('select') !== 'id,action') return route.fallback();
+    contextReads.push(query.get('owner_user_id'));
+    return route.fulfill({ json: [{ id: 'aria-fixture', action: 'Tarea contextual de prueba' }] });
+  });
+  await page.goto('/');
+  await page.getByLabel('Correo electrónico').fill(authUser.email);
+  await page.getByLabel('Contraseña').fill('not-a-real-password');
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('button', { name: 'Más', exact: true }).click();
+  await page.getByRole('button', { name: 'ARIA', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Contexto para ARIA' })).toBeVisible();
+  expect(contextReads).toHaveLength(0);
+  await page.getByRole('button', { name: 'Tareas pendientes', exact: true }).click();
+  await expect(page.getByText('Tarea contextual de prueba')).toBeVisible();
+  expect(contextReads).toEqual(['eq.' + profile.id]);
+  await page.getByRole('button', { name: 'Ocultar consulta' }).click();
+  await expect(page.getByText('Tarea contextual de prueba')).toHaveCount(0);
+});
