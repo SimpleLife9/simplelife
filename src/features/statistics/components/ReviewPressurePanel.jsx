@@ -18,6 +18,13 @@ export function ReviewPressurePanel({profile,refreshKey,busy,runAction,tasks,def
  const versions=reviews.rows.filter(x=>x.week_start===weekStart).sort((a,b)=>b.revision-a.revision);
  const saved=prefs.rows[0];
  const [localExit,setLocalExit]=useState(()=>readExit(profile.id)),[localStored,setLocalStored]=useState(true),[exitConfirmed,setExitConfirmed]=useState(false);
+ // A local emergency exit applies to other open tabs for this owner too.
+ // Never clear a tab's safety latch merely because another tab removed the key.
+ useEffect(()=>{
+  const onStorage=event=>{if(event.key!==exitKey(profile.id)||event.newValue!=='1')return;setLocalExit(true);setExitConfirmed(false);setLocalStored(true);setPref(x=>({...x,enabled:false,pause_until:null}));};
+  window.addEventListener('storage',onStorage);
+  return()=>window.removeEventListener('storage',onStorage);
+ },[profile.id]);
  useEffect(()=>{if(ready&&!busy&&saved?.enabled===false&&localExit&&exitConfirmed){try{localStorage.removeItem(exitKey(profile.id));}catch{}setLocalExit(false);setExitConfirmed(false);}},[ready,busy,saved?.enabled,localExit,exitConfirmed,profile.id]);
  useEffect(()=>{setReview(versions[0]?Object.fromEntries(Object.keys(emptyReview).map(k=>[k,versions[0][k]])):emptyReview);},[weekStart,versions[0]?.id,profile.id]);
  useEffect(()=>{setPref(saved?Object.fromEntries(Object.keys(pressureDefaults).map(k=>[k,saved[k]])):pressureDefaults);},[saved?.id,saved?.revision,profile.id]);
