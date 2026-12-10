@@ -83,6 +83,7 @@ export function AppShell({
               <button type="button" className={morePage === 'notes' ? 'selected' : ''} aria-current={morePage === 'notes' ? 'page' : undefined} onClick={() => onMorePageChange('notes')}>Notas e ideas</button>
               <button type="button" className={morePage === 'lists' ? 'selected' : ''} aria-current={morePage === 'lists' ? 'page' : undefined} onClick={() => onMorePageChange('lists')}>Listas</button>
               <button type="button" className={morePage === 'focus' ? 'selected' : ''} aria-current={morePage === 'focus' ? 'page' : undefined} onClick={() => onMorePageChange('focus')}>Tiempo y concentración</button>
+              <button type="button" className={morePage === 'aria' ? 'selected' : ''} aria-current={morePage === 'aria' ? 'page' : undefined} onClick={() => onMorePageChange('aria')}>ARIA</button>
               <button type="button" className={morePage === 'statistics' ? 'selected' : ''} aria-current={morePage === 'statistics' ? 'page' : undefined} onClick={() => onMorePageChange('statistics')}>Estadísticas</button>
               <button type="button" className={morePage === 'progress' ? 'selected' : ''} aria-current={morePage === 'progress' ? 'page' : undefined} onClick={() => onMorePageChange('progress')}>Progreso</button>
               <button type="button" className={morePage === 'training' ? 'selected' : ''} aria-current={morePage === 'training' ? 'page' : undefined} onClick={() => onMorePageChange('training')}>Entrenamiento</button>
