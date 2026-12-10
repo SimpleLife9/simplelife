@@ -16,6 +16,7 @@ export function FocusPage({profile}){
  const [minutes,setMinutes]=useState(defaults.focus);
  const [preferences,setPreferences]=useState(defaults);
  const onPreferences=useCallback(p=>setPreferences({countdown:10,stopwatch:0,focus:p.focus_minutes,break:p.break_minutes}),[]);
+ useEffect(()=>{setMinutes(preferences[mode]);},[mode,preferences.focus,preferences.break]);
  useEffect(()=>{
    try {localStorage.setItem(key,JSON.stringify(state));}
    catch {setError('No se pudo guardar en este dispositivo. La sesión solo se conserva mientras esta pantalla esté abierta.');}

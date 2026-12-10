@@ -6528,3 +6528,46 @@ test('SL08: switching spaces hides previous content and applies the current memb
   await expect(page.getByLabel('Nueva tarea',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Revocar acceso'})).toHaveCount(0);
 });
+
+
+test('SL09: stopwatch survives navigation and explicit cloud save is idempotent',async({page})=>{
+ await mockSupabaseSession(page);
+ const saved=new Map();const calls=[];
+ await page.route(/\/rest\/v1\/(focus_session|focus_reminder|focus_due_occurrence|focus_preference)\?/,async route=>{
+   const u=new URL(route.request().url()),table=u.pathname.split('/').at(-1);
+   if(table==='focus_session'&&route.request().method()==='POST'){
+     const body=route.request().postDataJSON();calls.push(body);
+     for(const row of body){if(!saved.has(row.id))saved.set(row.id,row);}
+     return route.fulfill({status:201,contentType:'application/json',body:''});
+   }
+   if(route.request().method()!=='GET')return route.fallback();
+   const data=table==='focus_session'?[...saved.values()]:[];
+   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
+ });
+ await page.goto('/');
+ await page.getByLabel('Correo electrónico').fill(authUser.email);
+ await page.getByLabel('Contraseña').fill('not-a-real-password');
+ await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ const nav=page.getByRole('navigation',{name:'Navegación principal'});
+ await nav.getByRole('button',{name:'Más',exact:true}).click();
+ await page.getByRole('button',{name:'Tiempo y concentración',exact:true}).click();
+ await page.getByLabel('Modo de tiempo').selectOption('stopwatch');
+ await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+ await expect(page.getByRole('timer')).toBeVisible();
+ await page.getByRole('button',{name:'Pausar',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Reanudar',exact:true})).toBeVisible();
+ await nav.getByRole('button',{name:'Hoy',exact:true}).click();
+ await nav.getByRole('button',{name:'Más',exact:true}).click();
+ await page.getByRole('button',{name:'Tiempo y concentración',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Reanudar',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Finalizar cronómetro',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Revisión de sesiones'})).toBeVisible();
+ await page.getByRole('button',{name:'Guardar sesiones en mi cuenta',exact:true}).click();
+ await expect(page.getByText('Sesiones confirmadas en tu cuenta.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Guardar sesiones en mi cuenta',exact:true}).click();
+ await expect.poll(()=>calls.length).toBe(2);
+ expect(saved.size).toBe(1);
+ expect(calls[0][0].owner_user_id).toBe(profile.id);
+ expect(calls[0][0].id).toBe(calls[1][0].id);
+ expect(calls[0][0].mode).toBe('stopwatch');
+});

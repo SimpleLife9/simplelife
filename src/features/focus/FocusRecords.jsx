@@ -9,7 +9,7 @@ export function FocusRecords({profile,history,onPreferences}){
  const [pref,setPref]=useState({focus_minutes:25,break_minutes:5,show_in_app:true});
  const [title,setTitle]=useState(''),[kind,setKind]=useState('reminder'),[start,setStart]=useState(''),[tz,setTz]=useState(zone),[repeat,setRepeat]=useState('once');
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false);
- const alive=useRef(false), generation=useRef(0);
+ const alive=useRef(false), generation=useRef(0), inFlight=useRef(false);
  const load=useCallback(async()=>{
   const g=++generation.current;
   const results=await Promise.all([
@@ -31,11 +31,11 @@ export function FocusRecords({profile,history,onPreferences}){
   if(alive.current&&!error)setDue(data||[]);
  },30000);return()=>clearInterval(id);},[profile.id,loaded]);
  const action=async(fn,message)=>{
-  if(busy)return;
-  setBusy(true);setError('');setNotice('');
+  if(inFlight.current)return;
+  inFlight.current=true;setBusy(true);setError('');setNotice('');
   try{await fn();if(alive.current){setNotice(message);await load();}}
   catch(e){if(alive.current)setError(e.message||'No se confirmó la operación.');}
-  finally{if(alive.current)setBusy(false);}
+  finally{inFlight.current=false;if(alive.current)setBusy(false);}
  };
  const upload=()=>action(async()=>{
   const rows=history.map(r=>({id:r.id,owner_user_id:profile.id,mode:r.mode,started_at:new Date(r.startedAt).toISOString(),ended_at:new Date(r.endedAt).toISOString(),elapsed_ms:r.elapsedMs,outcome:r.outcome}));
@@ -59,7 +59,9 @@ export function FocusRecords({profile,history,onPreferences}){
   if(error||data?.length!==1)throw error||new Error('No se confirmó la cancelación.');
  },'Aviso cancelado.');};
  const savePref=e=>{e.preventDefault();action(async()=>{
-  const {error}=await supabase.from('focus_preference').upsert({owner_user_id:profile.id,...pref},{onConflict:'owner_user_id'});if(error)throw error;
+  const initial=await supabase.from('focus_preference').insert({owner_user_id:profile.id,...pref});
+  if(initial.error&&initial.error.code!=='23505')throw initial.error;
+  if(initial.error){const updated=await supabase.from('focus_preference').update(pref).eq('owner_user_id',profile.id).select('owner_user_id');if(updated.error||updated.data?.length!==1)throw updated.error||new Error('No se confirmó la preferencia.');}
  },'Preferencias guardadas.');};
  return <>
   <section className="content-card"><div className="section-title"><h2>Sesiones en tu cuenta</h2><span>Privado</span></div>
@@ -84,7 +86,7 @@ export function FocusRecords({profile,history,onPreferences}){
    <label>Minutos de enfoque<input type="number" min="1" max="1440" required value={pref.focus_minutes} onChange={e=>setPref(p=>({...p,focus_minutes:Number(e.target.value)}))}/></label>
    <label>Minutos de descanso<input type="number" min="1" max="1440" required value={pref.break_minutes} onChange={e=>setPref(p=>({...p,break_minutes:Number(e.target.value)}))}/></label>
    <label><input type="checkbox" checked={pref.show_in_app} onChange={e=>setPref(p=>({...p,show_in_app:e.target.checked}))}/> Mostrar avisos dentro de la aplicación</label>
-   <button className="button button-primary" disabled={busy}>Guardar preferencias</button>
+   <button className="button button-primary" disabled={busy||!loaded}>Guardar preferencias</button>
   </form>{notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}</section>
  </>;
 }
