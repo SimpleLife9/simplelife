@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase.js';
 import { uuidv7 } from '../../lib/uuidv7.js';
 import { SpaceRequests } from './SpaceRequests.jsx';
 import { SpaceCalendar } from './SpaceCalendar.jsx';
+import { SpaceCollaboration } from './SpaceCollaboration.jsx';
 
 export function SpacesPage({ profile, refreshKey, runAction, busy }) {
   const [spaces, setSpaces] = useState([]);
@@ -153,6 +154,7 @@ export function SpacesPage({ profile, refreshKey, runAction, busy }) {
         <section className="content-card"><div className="section-title"><h2>Tareas compartidas</h2><span>{tasks.length} tareas</span></div>{canCreate && <form className="space-form" onSubmit={createTask}><label>Nueva tarea<input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} required maxLength={240} /></label><label>Responsable<select value={assignee} onChange={e=>setAssignee(e.target.value)}><option value="">Sin asignar</option>{members.map(m=><option key={m.profile_id} value={m.profile_id}>{m.profile_id===profile.id?'Tú':m.profile_id.slice(-8)} · {m.role}</option>)}</select></label><button className="button button-primary" disabled={busy}>Añadir</button></form>}<ul className="space-rows">{tasks.map((task) => <li key={task.id}><strong>{task.title}</strong><span className="space-role">{task.status}</span>{task.assignee_profile_id===profile.id && ['owner','admin','editor','member'].includes(role) && ['todo','in_progress'].includes(task.status) && <button disabled={busy} onClick={()=>complete(task)}>Completar tarea</button>}</li>)}</ul></section>
         <section className="content-card"><div className="section-title"><h2>Listas compartidas</h2><span>{lists.length} listas</span></div>{canCreate && <form className="space-form" onSubmit={createList}><label>Nueva lista<input value={listTitle} onChange={(event) => setListTitle(event.target.value)} required maxLength={160} /></label><button className="button button-primary" disabled={busy}>Añadir</button></form>}<ul className="space-rows">{lists.map((list) => <li key={list.id}><strong>{list.title}</strong><span className="space-role">Compartida</span></li>)}</ul></section>
       </div>}
+      {readySpace && <SpaceCollaboration key={scopeKey} spaceId={selectedSpace.id} profileId={profile.id} role={role} members={members} tasks={tasks} lists={lists} runAction={runAction} busy={busy} />}
       {readySpace && <SpaceRequests key={selectedSpace.id} spaceId={selectedSpace.id} profileId={profile.id} members={members} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
       {readySpace && <SpaceCalendar key={selectedSpace.id} spaceId={selectedSpace.id} profileId={profile.id} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
     </>}
