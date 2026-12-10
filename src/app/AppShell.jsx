@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Brand } from '../shared/components/Brand.jsx';
 import { NAV } from './navigation.js';
 
+import { FocusNotificationLink } from '../features/focus/FocusNotificationLink.jsx';
+
 export function AppShell({
   profile,
   email,
@@ -43,9 +45,9 @@ export function AppShell({
         <div className="sidebar-label">TU ESPACIO</div>
         <nav className="side-nav" aria-label="Navegación principal">
           {NAV.map((item) => (
-            <button key={item.id} className={`nav-item ${activePage === item.id ? 'active' : ''}`} onClick={() => onNavigate(item.id)}>
-              <span className="nav-icon">{item.icon}</span><span>{item.label}</span>
-              {item.id === 'inbox' && <span className="nav-dot" />}
+            <button key={item.id} aria-label={item.label} aria-current={activePage === item.id ? 'page' : undefined} className={`nav-item ${activePage === item.id ? 'active' : ''}`} onClick={() => onNavigate(item.id)}>
+              <span className="nav-icon" aria-hidden="true">{item.icon}</span><span>{item.label}</span>
+              {item.id === 'inbox' && <span className="nav-dot" aria-hidden="true" />}
             </button>
           ))}
         </nav>
@@ -80,6 +82,7 @@ export function AppShell({
               <button type="button" className={morePage === 'tasks' ? 'selected' : ''} aria-current={morePage === 'tasks' ? 'page' : undefined} onClick={() => onMorePageChange('tasks')}>Tareas</button>
               <button type="button" className={morePage === 'notes' ? 'selected' : ''} aria-current={morePage === 'notes' ? 'page' : undefined} onClick={() => onMorePageChange('notes')}>Notas e ideas</button>
               <button type="button" className={morePage === 'lists' ? 'selected' : ''} aria-current={morePage === 'lists' ? 'page' : undefined} onClick={() => onMorePageChange('lists')}>Listas</button>
+              <button type="button" className={morePage === 'focus' ? 'selected' : ''} aria-current={morePage === 'focus' ? 'page' : undefined} onClick={() => onMorePageChange('focus')}>Tiempo y concentración</button>
               <button type="button" className={morePage === 'statistics' ? 'selected' : ''} aria-current={morePage === 'statistics' ? 'page' : undefined} onClick={() => onMorePageChange('statistics')}>Estadísticas</button>
               <button type="button" className={morePage === 'progress' ? 'selected' : ''} aria-current={morePage === 'progress' ? 'page' : undefined} onClick={() => onMorePageChange('progress')}>Progreso</button>
               <button type="button" className={morePage === 'training' ? 'selected' : ''} aria-current={morePage === 'training' ? 'page' : undefined} onClick={() => onMorePageChange('training')}>Entrenamiento</button>
@@ -90,14 +93,18 @@ export function AppShell({
 
           {(notice || error) && <div className={`alert ${error ? 'alert-error' : 'alert-success'}`}>{error || notice}<button onClick={onClearAlerts}>×</button></div>}
 
+          <FocusNotificationLink key={profile.id} profileId={profile.id} onOpen={() => {
+            onMorePageChange('focus');
+            onNavigate('more');
+          }} />
           {children}
         </section>
         <footer className="app-footer"><span>SimpleLife v0.1 · Desarrollo</span><span>Privado por defecto</span></footer>
       </main>
       <nav className="mobile-nav" aria-label="Navegación móvil">
         {NAV.map((item) => (
-          <button key={item.id} className={activePage === item.id ? 'active' : ''} onClick={() => onNavigate(item.id)}>
-            <span>{item.icon}</span><small>{item.label}</small>
+          <button key={item.id} aria-label={item.label} aria-current={activePage === item.id ? 'page' : undefined} className={activePage === item.id ? 'active' : ''} onClick={() => onNavigate(item.id)}>
+            <span aria-hidden="true">{item.icon}</span><small>{item.label}</small>
           </button>
         ))}
       </nav>

@@ -21,7 +21,7 @@ export function getPageTitle(activePage, morePage) {
           ? 'Proyectos'
       : activePage === 'spaces'
         ? 'Espacios compartidos'
-          : morePage === 'tasks' ? 'Tareas' : morePage === 'notes' ? 'Notas e ideas' : morePage === 'search' ? 'Buscar' : morePage === 'habits' ? 'Hábitos' : morePage === 'training' ? 'Entrenamiento' : morePage === 'progress' ? 'Progreso' : morePage === 'statistics' ? 'Estadísticas' : 'Listas';
+          : morePage === 'focus' ? 'Tiempo y concentración' : morePage === 'tasks' ? 'Tareas' : morePage === 'notes' ? 'Notas e ideas' : morePage === 'search' ? 'Buscar' : morePage === 'habits' ? 'Hábitos' : morePage === 'training' ? 'Entrenamiento' : morePage === 'progress' ? 'Progreso' : morePage === 'statistics' ? 'Estadísticas' : 'Listas';
 }
 
 export function getPageDescription(activePage, morePage) {
@@ -30,6 +30,7 @@ export function getPageDescription(activePage, morePage) {
   if (activePage === 'goals') return 'Conecta lo que quieres con la vida que estás construyendo.';
   if (activePage === 'projects') return 'Resultados concretos, organizados en proyectos.';
   if (activePage === 'spaces') return 'Coordina tareas y listas con personas a quienes invites.';
+  if (morePage === 'focus') return 'Gestiona sesiones de enfoque, descansos y tiempo medido.';
   if (morePage === 'tasks') return 'Acciones claras, con prioridad y contexto.';
   if (morePage === 'statistics') return 'Resultados, evidencias e indicadores de tu vida.';
   if (morePage === 'progress') return 'Explora tus requisitos, rutas y oportunidades sin duplicar elementos.';
