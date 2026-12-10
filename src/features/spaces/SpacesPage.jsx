@@ -6,21 +6,26 @@ import { SpaceCalendar } from './SpaceCalendar.jsx';
 
 export function SpacesPage({ profile, refreshKey, runAction, busy }) {
   const [spaces, setSpaces] = useState([]);
-  const [members, setMembers] = useState([]);
+  const [snapshot, setSnapshot] = useState(null);
   const [invitations, setInvitations] = useState([]);
-  const [tasks, setTasks] = useState([]);
-  const [lists, setLists] = useState([]);
   const [selected, setSelected] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [name, setName] = useState('');
   const [kind, setKind] = useState('family');
   const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState('member');
+  const [assignee, setAssignee] = useState('');
   const [taskTitle, setTaskTitle] = useState('');
   const [listTitle, setListTitle] = useState('');
 
   const selectedSpace = useMemo(() => spaces.find((space) => space.id === selected) || spaces[0], [spaces, selected]);
-  const canInvite = members.some((member) => member.profile_id === profile.id && ['owner', 'admin'].includes(member.role));
+  const scopeKey = selectedSpace ? JSON.stringify([profile.id, selectedSpace.id, refreshKey]) : '';
+  const readySpace = Boolean(scopeKey && snapshot?.key === scopeKey);
+  const {members=[],tasks=[],lists=[]} = readySpace ? snapshot : {};
+  const role = members.find((member) => member.profile_id === profile.id)?.role;
+  const canInvite = ['owner','admin'].includes(role);
+  const canCreate = ['owner','admin','editor'].includes(role);
 
   useEffect(() => {
     let active = true;
@@ -51,7 +56,8 @@ export function SpacesPage({ profile, refreshKey, runAction, busy }) {
   useEffect(() => {
     let active = true;
     async function loadSpace() {
-      if (!selectedSpace) { setMembers([]); setTasks([]); setLists([]); return; }
+      setSnapshot(null); setAssignee('');
+      if (!selectedSpace) return;
       const [memberResult, taskResult, listResult] = await Promise.all([
         supabase.from('space_member').select('profile_id,role,status').eq('space_id', selectedSpace.id).eq('status', 'active'),
         supabase.from('shared_task').select('id,title,status,due_at,assignee_profile_id,created_by_profile_id').eq('space_id', selectedSpace.id).is('archived_at', null).order('created_at', { ascending: false }),
@@ -60,11 +66,11 @@ export function SpacesPage({ profile, refreshKey, runAction, busy }) {
       if (!active) return;
       const failed = [memberResult, taskResult, listResult].find((result) => result.error);
       if (failed) { setLoadError(failed.error.message); return; }
-      setMembers(memberResult.data || []); setTasks(taskResult.data || []); setLists(listResult.data || []);
+      setSnapshot({key:scopeKey,members:memberResult.data || [],tasks:taskResult.data || [],lists:listResult.data || []});
     }
     loadSpace();
     return () => { active = false; };
-  }, [selectedSpace?.id, refreshKey]);
+  }, [scopeKey]);
 
   const createSpace = async (event) => {
     event.preventDefault();
@@ -80,7 +86,7 @@ export function SpacesPage({ profile, refreshKey, runAction, busy }) {
     event.preventDefault();
     if (!selectedSpace || !inviteEmail.trim()) return;
     await runAction(async () => {
-      const { error } = await supabase.rpc('create_space_invitation', { p_space_id: selectedSpace.id, p_email: inviteEmail.trim().toLowerCase(), p_role: 'member' });
+      const { error } = await supabase.rpc('create_space_invitation', { p_space_id: selectedSpace.id, p_email: inviteEmail.trim().toLowerCase(), p_role: inviteRole });
       if (error) throw error;
       setInviteEmail('');
     }, 'Invitación preparada. La otra persona debe entrar con ese correo y aceptarla.');
@@ -95,9 +101,9 @@ export function SpacesPage({ profile, refreshKey, runAction, busy }) {
     event.preventDefault();
     if (!selectedSpace || !taskTitle.trim()) return;
     await runAction(async () => {
-      const { error } = await supabase.from('shared_task').insert({ id: uuidv7(), space_id: selectedSpace.id, title: taskTitle.trim(), created_by_profile_id: profile.id });
+      const { error } = await supabase.from('shared_task').insert({ id: uuidv7(), space_id: selectedSpace.id, title: taskTitle.trim(), created_by_profile_id: profile.id, assignee_profile_id: assignee || null });
       if (error) throw error;
-      setTaskTitle('');
+      setTaskTitle(''); setAssignee('');
     }, 'Tarea compartida creada.');
   };
 
@@ -111,6 +117,11 @@ export function SpacesPage({ profile, refreshKey, runAction, busy }) {
     }, 'Lista compartida creada.');
   };
 
+  const revoke = (member) => {
+    if (!readySpace || !canInvite || member.role==='owner' || !window.confirm('¿Revocar el acceso de este miembro y retirar su disponibilidad compartida?')) return;
+    return runAction(async()=>{const {error}=await supabase.rpc('revoke_space_member',{p_space_id:selectedSpace.id,p_profile_id:member.profile_id});if(error)throw error;},'Acceso revocado.');
+  };
+  const complete = (task) => runAction(async()=>{const {error}=await supabase.rpc('complete_shared_task',{p_task_id:task.id});if(error)throw error;},'Tarea completada.');
   if (loading) return <section className="content-card"><p role="status">Cargando espacios…</p></section>;
 
   return <div className="spaces-page">
@@ -129,16 +140,17 @@ export function SpacesPage({ profile, refreshKey, runAction, busy }) {
       <section className="content-card"><label className="space-picker">Espacio<select value={selectedSpace?.id || ''} onChange={(event) => setSelected(event.target.value)}>{spaces.map((space) => <option key={space.id} value={space.id}>{space.name} · {space.kind}</option>)}</select></label>
         {selectedSpace && <>
           <div className="section-title"><h2>{selectedSpace.name}</h2><span>{members.length} miembro{members.length === 1 ? '' : 's'} visibles según tu rol</span></div>
-          {canInvite && <form className="space-form" onSubmit={invite}><label>Invitar por correo<input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} required placeholder="persona@ejemplo.com" /></label><button className="button button-primary" disabled={busy}>Preparar invitación</button></form>}
-          <ul className="space-rows">{members.map((member) => <li key={member.profile_id}><strong>{member.profile_id === profile.id ? 'Tú' : 'Miembro del espacio'}</strong><span className="space-role">{member.role}</span></li>)}</ul>
+          {readySpace && canInvite && <form className="space-form" onSubmit={invite}><label>Invitar por correo<input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} required placeholder="persona@ejemplo.com" /></label><label>Rol de invitación<select value={inviteRole} onChange={e=>setInviteRole(e.target.value)}><option value="member">Miembro</option><option value="viewer">Solo lectura</option></select></label><button className="button button-primary" disabled={busy}>Preparar invitación</button></form>}
+          <ul className="space-rows">{members.map((member) => <li key={member.profile_id}><strong>{member.profile_id === profile.id ? 'Tú' : 'Miembro del espacio'}</strong><span className="space-role">{member.role}</span>{canInvite && member.role!=='owner' && <button type="button" disabled={busy} onClick={()=>revoke(member)}>Revocar acceso</button>}</li>)}</ul>
         </>}
       </section>
-      {selectedSpace && <div className="space-content-grid">
-        <section className="content-card"><div className="section-title"><h2>Tareas compartidas</h2><span>{tasks.length} tareas</span></div><form className="space-form" onSubmit={createTask}><label>Nueva tarea<input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} required maxLength={240} /></label><button className="button button-primary" disabled={busy}>Añadir</button></form><ul className="space-rows">{tasks.map((task) => <li key={task.id}><strong>{task.title}</strong><span className="space-role">{task.status}</span></li>)}</ul></section>
-        <section className="content-card"><div className="section-title"><h2>Listas compartidas</h2><span>{lists.length} listas</span></div><form className="space-form" onSubmit={createList}><label>Nueva lista<input value={listTitle} onChange={(event) => setListTitle(event.target.value)} required maxLength={160} /></label><button className="button button-primary" disabled={busy}>Añadir</button></form><ul className="space-rows">{lists.map((list) => <li key={list.id}><strong>{list.title}</strong><span className="space-role">Compartida</span></li>)}</ul></section>
+      {selectedSpace && !readySpace && <p role="status">Cargando contenido del espacio…</p>}
+      {readySpace && <div className="space-content-grid">
+        <section className="content-card"><div className="section-title"><h2>Tareas compartidas</h2><span>{tasks.length} tareas</span></div>{canCreate && <form className="space-form" onSubmit={createTask}><label>Nueva tarea<input value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} required maxLength={240} /></label><label>Responsable<select value={assignee} onChange={e=>setAssignee(e.target.value)}><option value="">Sin asignar</option>{members.map(m=><option key={m.profile_id} value={m.profile_id}>{m.profile_id===profile.id?'Tú':m.profile_id.slice(-8)} · {m.role}</option>)}</select></label><button className="button button-primary" disabled={busy}>Añadir</button></form>}<ul className="space-rows">{tasks.map((task) => <li key={task.id}><strong>{task.title}</strong><span className="space-role">{task.status}</span>{task.assignee_profile_id===profile.id && ['owner','admin','editor','member'].includes(role) && ['todo','in_progress'].includes(task.status) && <button disabled={busy} onClick={()=>complete(task)}>Completar tarea</button>}</li>)}</ul></section>
+        <section className="content-card"><div className="section-title"><h2>Listas compartidas</h2><span>{lists.length} listas</span></div>{canCreate && <form className="space-form" onSubmit={createList}><label>Nueva lista<input value={listTitle} onChange={(event) => setListTitle(event.target.value)} required maxLength={160} /></label><button className="button button-primary" disabled={busy}>Añadir</button></form>}<ul className="space-rows">{lists.map((list) => <li key={list.id}><strong>{list.title}</strong><span className="space-role">Compartida</span></li>)}</ul></section>
       </div>}
-      {selectedSpace && <SpaceRequests key={selectedSpace.id} spaceId={selectedSpace.id} profileId={profile.id} members={members} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
-      {selectedSpace && <SpaceCalendar key={selectedSpace.id} spaceId={selectedSpace.id} profileId={profile.id} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
+      {readySpace && <SpaceRequests key={selectedSpace.id} spaceId={selectedSpace.id} profileId={profile.id} members={members} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
+      {readySpace && <SpaceCalendar key={selectedSpace.id} spaceId={selectedSpace.id} profileId={profile.id} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
     </>}
     {loadError && <p className="space-error" role="alert">{loadError}</p>}
   </div>;
