@@ -107,7 +107,19 @@ export function getUpcomingAgendaItems({
   }
 
   return Object.freeze(items
-    .sort((left, right) => left.sortAt - right.sortAt || left.title.localeCompare(right.title))
+    .sort((left, right) => {
+      // Ongoing commitments always precede future ones. An all-day date belongs
+      // to the viewer's civil calendar, not midnight UTC.
+      if (left.state !== right.state) return left.state === 'ongoing' ? -1 : 1;
+      if (left.state === 'upcoming' && (left.allDay || right.allDay)) {
+        const civilDate = item => item.allDay ? item.startDate
+          : formatInstantInTimeZone(item.startsAt, viewerTimeZone).slice(0, 10);
+        const byDate = civilDate(left).localeCompare(civilDate(right));
+        if (byDate) return byDate;
+        if (left.allDay !== right.allDay) return left.allDay ? -1 : 1;
+      }
+      return left.sortAt - right.sortAt || left.title.localeCompare(right.title);
+    })
     .slice(0, maxItems)
     .map((item) => Object.freeze(item)));
 }
