@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useState} from 'react';
 import {uuidv7} from '../../lib/uuidv7.js';
+import {supabase} from '../../lib/supabase.js';
 import {initialFocusState,focusStorageKey,decodeFocusState,focusTransition,settleFocus,remainingAt,formatDuration} from './timer.js';
 import {FocusRecords} from './FocusRecords.jsx';
 const labels={countdown:'Temporizador',stopwatch:'Cronómetro',focus:'Deep Work',break:'Descanso'};
@@ -13,6 +14,17 @@ export function FocusPage({profile}){
  });
  const [now,setNow]=useState(()=>Date.now());
  const [mode,setMode]=useState('focus');
+ const [tasks,setTasks]=useState([]);
+ const [taskId,setTaskId]=useState('');
+ const [rounds,setRounds]=useState(1);
+ useEffect(()=>{
+   let current=true;
+   supabase.from('task').select('id,action').eq('owner_user_id',profile.id)
+     .is('deleted_at',null).is('archived_at',null)
+     .in('status',['todo','in_progress','blocked']).order('action').limit(100)
+     .then(({data,error})=>{if(current&&!error)setTasks(data||[]);});
+   return ()=>{current=false;};
+ },[profile.id]);
  const [minutes,setMinutes]=useState(defaults.focus);
  const [preferences,setPreferences]=useState(defaults);
  const onPreferences=useCallback(p=>setPreferences({countdown:10,stopwatch:0,focus:p.focus_minutes,break:p.break_minutes}),[]);
@@ -32,7 +44,18 @@ export function FocusPage({profile}){
  const last=state.history[0];
  const selectMode=next=>{setMode(next);setMinutes(preferences[next]);};
  const validMinutes=Number.isInteger(Number(minutes))&&Number(minutes)>=1&&Number(minutes)<=1440;
- const begin=()=>{if(active||mode!=='stopwatch'&&!validMinutes)return;dispatch({type:'start',mode,id:uuidv7(),durationMs:Number(minutes)*60000});};
+ const begin=()=>{
+   if(active||mode!=='stopwatch'&&!validMinutes)return;
+   const cycle=mode==='focus'?{round:1,total:Number(rounds),focus:Number(minutes),rest:preferences.break,taskId:taskId||null}:null;
+   dispatch({type:'start',mode,id:uuidv7(),durationMs:Number(minutes)*60000,taskId:mode==='break'?null:taskId||null,cycle});
+ };
+ const cycle=last?.outcome==='completed'?last.cycle:null;
+ const nextCycleMode=cycle&&last.mode==='focus'&&cycle.round<cycle.total?'break':cycle&&last.mode==='break'?'focus':null;
+ const continueCycle=()=>{
+   const isRest=nextCycleMode==='break';
+   dispatch({type:'start',mode:nextCycleMode,id:uuidv7(),durationMs:(isRest?cycle.rest:cycle.focus)*60000,
+     taskId:isRest?null:cycle.taskId,cycle:{...cycle,round:cycle.round+(isRest?0:1)}});
+ };
  return <div className="spaces-page">
   <section className="content-card">
    <div className="section-title"><h2>Tiempo y concentración</h2><span>Privado en este dispositivo</span></div>
@@ -40,6 +63,8 @@ export function FocusPage({profile}){
    {!active?<form className="space-form" onSubmit={e=>{e.preventDefault();begin();}}>
     <label>Modo<select aria-label="Modo de tiempo" value={mode} onChange={e=>selectMode(e.target.value)}>{Object.entries(labels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
     {mode!=='stopwatch'&&<label>Minutos<input type="number" min="1" max="1440" step="1" required value={minutes} onChange={e=>setMinutes(e.target.value)}/></label>}
+    {mode==='focus'&&<label>Rondas de enfoque<input type="number" min="1" max="12" required value={rounds} onChange={e=>setRounds(e.target.value)}/></label>}
+    {mode!=='break'&&tasks.length>0&&<label>Tarea opcional<select value={taskId} onChange={e=>setTaskId(e.target.value)}><option value="">Sin tarea</option>{tasks.map(task=><option key={task.id} value={task.id}>{task.action}</option>)}</select></label>}
     <button className="button button-primary" disabled={mode!=='stopwatch'&&!validMinutes}>Iniciar sesión</button>
    </form>:<>
     <h3>{labels[active.mode]} · {active.status==='paused'?'En pausa':'En curso'}</h3>
@@ -49,8 +74,8 @@ export function FocusPage({profile}){
      <button type="button" className="button button-secondary" onClick={()=>dispatch({type:'stop'})}>{active.mode==='stopwatch'?'Finalizar cronómetro':'Terminar sesión'}</button>
     </div>
    </>}
-   {!active&&last?.mode==='focus'&&last.outcome==='completed'&&<button type="button" className="button button-secondary" onClick={()=>selectMode('break')}>Preparar descanso</button>}
-   {!active&&last?.mode==='break'&&last.outcome==='completed'&&<button type="button" className="button button-secondary" onClick={()=>selectMode('focus')}>Preparar otro ciclo de enfoque</button>}
+   {active?.cycle&&<p>Ronda {active.cycle.round} de {active.cycle.total}</p>}
+   {!active&&nextCycleMode&&<button type="button" className="button button-secondary" onClick={continueCycle}>{nextCycleMode==='break'?'Iniciar descanso':'Iniciar siguiente ronda'}</button>}
    {error&&<p role="alert">{error}</p>}
   </section>
   <section className="content-card"><div className="section-title"><h2>Revisión de sesiones</h2><span>{state.history.length} registros locales</span></div>

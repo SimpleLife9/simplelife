@@ -36,6 +36,8 @@ function finalize(state,now,outcome) {
   const due=s.durationMs!==null&&elapsedMs>=s.durationMs;
   const endedAt=due&&s.status==='running'?s.anchorAt+(s.durationMs-s.elapsedMs):Math.max(s.startedAt,now);
   const row={id:s.id,mode:s.mode,startedAt:s.startedAt,endedAt,elapsedMs,outcome:due?'completed':outcome};
+  if (s.taskId) row.taskId=s.taskId;
+  if (s.cycle) row.cycle=s.cycle;
   return {...state,active:null,history:[row,...state.history.filter(r=>r.id!==s.id)].slice(0,MAX_HISTORY)};
 }
 export function settleFocus(state,now) {
@@ -51,6 +53,8 @@ export function focusTransition(state,action,now) {
     const {mode,id}=action;
     const durationMs=mode==='stopwatch'?null:action.durationMs;
     const next={id,mode,durationMs,startedAt:now,anchorAt:now,elapsedMs:0,status:'running'};
+    if (typeof action.taskId==='string' && action.taskId) next.taskId=action.taskId;
+    if (action.cycle) next.cycle=action.cycle;
     if(!validSession(next)||state.history.some(r=>r.id===id)) throw new Error('Invalid or duplicate session');
     return {...state,active:next};
   }

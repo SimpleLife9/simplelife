@@ -13,7 +13,7 @@ export function FocusRecords({profile,history,onPreferences}){
  const load=useCallback(async()=>{
   const g=++generation.current;
   const results=await Promise.all([
-   supabase.from('focus_session').select('id,mode,started_at,ended_at,elapsed_ms,outcome').eq('owner_user_id',profile.id).order('ended_at',{ascending:false}).limit(200),
+   supabase.from('focus_session').select('id,mode,started_at,ended_at,elapsed_ms,outcome,task_id').eq('owner_user_id',profile.id).order('ended_at',{ascending:false}).limit(200),
    supabase.from('focus_reminder').select('id,title,kind,local_start,time_zone,recurrence,cancelled_at').eq('owner_user_id',profile.id).is('cancelled_at',null).order('local_start').limit(200),
    supabase.from('focus_due_occurrence').select('reminder_id,title,kind,occurrence_at').eq('owner_user_id',profile.id).is('acknowledged_at',null).order('occurrence_at',{ascending:false}).limit(100),
    supabase.from('focus_preference').select('focus_minutes,break_minutes,show_in_app').eq('owner_user_id',profile.id).maybeSingle()
@@ -38,12 +38,12 @@ export function FocusRecords({profile,history,onPreferences}){
   finally{inFlight.current=false;if(alive.current)setBusy(false);}
  };
  const upload=()=>action(async()=>{
-  const rows=history.map(r=>({id:r.id,owner_user_id:profile.id,mode:r.mode,started_at:new Date(r.startedAt).toISOString(),ended_at:new Date(r.endedAt).toISOString(),elapsed_ms:r.elapsedMs,outcome:r.outcome}));
+  const rows=history.map(r=>({id:r.id,owner_user_id:profile.id,mode:r.mode,started_at:new Date(r.startedAt).toISOString(),ended_at:new Date(r.endedAt).toISOString(),elapsed_ms:r.elapsedMs,outcome:r.outcome,task_id:r.taskId??null}));
   if(!rows.length)return;
   const {error}=await supabase.from('focus_session').upsert(rows,{onConflict:'id',ignoreDuplicates:true});if(error)throw error;
-  const check=await supabase.from('focus_session').select('id,mode,started_at,ended_at,elapsed_ms,outcome').eq('owner_user_id',profile.id).in('id',rows.map(r=>r.id));
+  const check=await supabase.from('focus_session').select('id,mode,started_at,ended_at,elapsed_ms,outcome,task_id').eq('owner_user_id',profile.id).in('id',rows.map(r=>r.id));
   if(check.error)throw check.error;
-  if(!rows.every(r=>(check.data||[]).some(x=>x.id===r.id&&x.mode===r.mode&&Date.parse(x.started_at)===Date.parse(r.started_at)&&Date.parse(x.ended_at)===Date.parse(r.ended_at)&&Number(x.elapsed_ms)===r.elapsed_ms&&x.outcome===r.outcome)))throw new Error('No se confirmaron todos los registros exactos.');
+  if(!rows.every(r=>(check.data||[]).some(x=>x.id===r.id&&x.mode===r.mode&&Date.parse(x.started_at)===Date.parse(r.started_at)&&Date.parse(x.ended_at)===Date.parse(r.ended_at)&&Number(x.elapsed_ms)===r.elapsed_ms&&x.outcome===r.outcome&&(x.task_id??null)===r.task_id)))throw new Error('No se confirmaron todos los registros exactos.');
  },'Sesiones confirmadas en tu cuenta.');
  const create=e=>{e.preventDefault();if(!title.trim()||!start||!tz.trim())return;action(async()=>{
   const {error}=await supabase.from('focus_reminder').insert({id:uuidv7(),owner_user_id:profile.id,title:title.trim(),kind,local_start:start,time_zone:tz.trim(),recurrence:repeat});
