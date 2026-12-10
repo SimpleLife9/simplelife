@@ -6475,4 +6475,9 @@ test('SL07: intervention remains advisory and emergency exit survives an unconfi
  await panel.getByRole('button',{name:'Salida de emergencia: desactivar',exact:true}).click();await expect(panel).toHaveAttribute('data-pressure-level','disabled');await expect(panel.getByText(/Seguimiento desactivado en este dispositivo/)).toBeVisible();await expect(panel.getByLabel('Posible causa')).toHaveCount(0);
  await page.reload();await open();await expect(panel).toHaveAttribute('data-pressure-level','disabled');await expect(panel.getByRole('button',{name:'Confirmar desactivación en la cuenta'})).toBeVisible();
  rejectWrite=false;await expect(panel.getByLabel('Umbral de advertencia')).toHaveValue('1');await panel.getByRole('button',{name:'Confirmar desactivación en la cuenta'}).click();await expect(panel.getByRole('button',{name:'Confirmar desactivación en la cuenta'})).toHaveCount(0);await expect(panel).toHaveAttribute('data-pressure-level','disabled');
+ await panel.getByLabel('Activar seguimiento voluntario',{exact:true}).check();await panel.getByRole('button',{name:'Guardar configuración de disciplina'}).click();await expect(panel).toHaveAttribute('data-pressure-level','intervention');
+ // Simulate the browser's cross-tab storage notification for this owner.
+ await page.evaluate(owner=>{const key='simplelife:pressure-exit:'+owner;localStorage.setItem(key,'1');window.dispatchEvent(new StorageEvent('storage',{key,newValue:'1',storageArea:localStorage}));},profile.id);
+ await expect(panel).toHaveAttribute('data-pressure-level','disabled');await expect(panel.getByRole('button',{name:'Confirmar desactivación en la cuenta'})).toBeVisible();await expect(panel.getByLabel('Posible causa')).toHaveCount(0);
+
 });
