@@ -27,6 +27,8 @@ INSERT INTO public.space_busy_window(id,space_id,profile_id,starts_at,ends_at)
 VALUES ('019a0000-0000-7000-8000-000000000011','019a0000-0000-7000-8000-0000000000f0','019a0000-0000-7000-8000-0000000000b2',now(),now()+interval '1 hour');
 DO $$ BEGIN
  IF (SELECT count(*) FROM public.shared_space WHERE id='019a0000-0000-7000-8000-0000000000f0')<>1 THEN RAISE EXCEPTION 'Accepted member cannot see shared space'; END IF;
+ IF (SELECT count(*) FROM public.space_member WHERE space_id='019a0000-0000-7000-8000-0000000000f0' AND status='active')<>2 THEN RAISE EXCEPTION 'Active member cannot resolve collaborator roster'; END IF;
+ IF EXISTS(SELECT 1 FROM public.user_profile WHERE id='019a0000-0000-7000-8000-0000000000a1') THEN RAISE EXCEPTION 'Private profile leaked through membership'; END IF;
 END $$;
 RESET ROLE;
 
@@ -78,7 +80,14 @@ RESET ROLE;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a1","email":"space-owner@example.invalid","email_verified":true}',true);
+DO $ BEGIN
+ IF (SELECT count(*) FROM public.space_busy_window WHERE id='019a0000-0000-7000-8000-000000000011')<>1 THEN RAISE EXCEPTION 'Shared busy window not visible to active collaborator'; END IF;
+END $;
 SELECT public.revoke_space_member('019a0000-0000-7000-8000-0000000000f0','019a0000-0000-7000-8000-0000000000b2');
+DO $ BEGIN
+ IF EXISTS(SELECT 1 FROM public.space_busy_window WHERE id='019a0000-0000-7000-8000-000000000011') THEN RAISE EXCEPTION 'Revoked member availability still visible'; END IF;
+END $;
+
 RESET ROLE;
 
 SET LOCAL ROLE authenticated;
@@ -99,7 +108,8 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
-DO $$ BEGIN
+DO $ BEGIN
+ IF EXISTS(SELECT 1 FROM public.space_busy_window WHERE id='019a0000-0000-7000-8000-000000000011') THEN RAISE EXCEPTION 'Revoked availability not physically withdrawn'; END IF;
  IF has_column_privilege('authenticated','public.shared_task','space_id','UPDATE')
  OR has_column_privilege('authenticated','public.space_request','status','INSERT')
  OR has_column_privilege('authenticated','public.shared_list_item','list_id','UPDATE')
