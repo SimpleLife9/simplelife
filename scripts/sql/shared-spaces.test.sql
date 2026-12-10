@@ -23,6 +23,8 @@ RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb02","email":"space-member@example.invalid","email_verified":true}',true);
 SELECT public.accept_space_invitation((SELECT id FROM public.space_invitation WHERE space_id='019a0000-0000-7000-8000-0000000000f0' AND invitee_email='space-member@example.invalid' AND status='pending'));
+INSERT INTO public.space_busy_window(id,space_id,profile_id,starts_at,ends_at)
+VALUES ('019a0000-0000-7000-8000-000000000011','019a0000-0000-7000-8000-0000000000f0','019a0000-0000-7000-8000-0000000000b2',now(),now()+interval '1 hour');
 DO $$ BEGIN
  IF (SELECT count(*) FROM public.shared_space WHERE id='019a0000-0000-7000-8000-0000000000f0')<>1 THEN RAISE EXCEPTION 'Accepted member cannot see shared space'; END IF;
 END $$;
@@ -83,6 +85,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims','{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccc03","email":"space-outsider@example.invalid","email_verified":true}',true);
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM public.shared_space WHERE id='019a0000-0000-7000-8000-0000000000f0') THEN RAISE EXCEPTION 'Non-member can read shared space'; END IF;
+ IF EXISTS(SELECT 1 FROM public.space_busy_window) THEN RAISE EXCEPTION 'Non-member can read availability'; END IF;
  IF EXISTS(SELECT 1 FROM public.space_invitation WHERE invitee_email='space-member@example.invalid') THEN RAISE EXCEPTION 'Non-invitee can read invitation'; END IF;
 END $$;
 RESET ROLE;
@@ -92,6 +95,7 @@ SELECT set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM public.shared_space WHERE id='019a0000-0000-7000-8000-0000000000f0') THEN RAISE EXCEPTION 'Revoked member can still read shared space'; END IF;
  IF EXISTS(SELECT 1 FROM public.shared_task WHERE id='019a0000-0000-7000-8000-0000000000d1') THEN RAISE EXCEPTION 'Revoked member can still read shared task'; END IF;
+ IF EXISTS(SELECT 1 FROM public.space_busy_window) THEN RAISE EXCEPTION 'Revoked member can still read availability'; END IF;
 END $$;
 RESET ROLE;
 
