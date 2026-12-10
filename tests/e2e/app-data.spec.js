@@ -6611,7 +6611,7 @@ test('SL09: private reminder indicator opens focus and honors saved preference',
     const table = new URL(request.url()).pathname.split('/').at(-1);
     if (request.method() === 'GET') {
       const response = table === 'focus_preference' ? { ...preference } : table === 'focus_due_occurrence' ? [reminder] : [];
-      if (table === 'focus_preference' && holdNextPreference) {
+      if (table === 'focus_preference' && holdNextPreference && new URL(request.url()).searchParams.get('select') === 'show_in_app') {
         holdNextPreference = false;
         requestHeld();
         await release;
