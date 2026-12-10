@@ -1,6 +1,7 @@
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useState} from 'react';
 import {uuidv7} from '../../lib/uuidv7.js';
 import {initialFocusState,focusStorageKey,decodeFocusState,focusTransition,settleFocus,remainingAt,formatDuration} from './timer.js';
+import {FocusRecords} from './FocusRecords.jsx';
 const labels={countdown:'Temporizador',stopwatch:'Cronómetro',focus:'Deep Work',break:'Descanso'};
 const defaults={countdown:10,focus:25,break:5,stopwatch:0};
 export function FocusPage({profile}){
@@ -13,6 +14,8 @@ export function FocusPage({profile}){
  const [now,setNow]=useState(()=>Date.now());
  const [mode,setMode]=useState('focus');
  const [minutes,setMinutes]=useState(defaults.focus);
+ const [preferences,setPreferences]=useState(defaults);
+ const onPreferences=useCallback(p=>setPreferences({countdown:10,stopwatch:0,focus:p.focus_minutes,break:p.break_minutes}),[]);
  useEffect(()=>{
    try {localStorage.setItem(key,JSON.stringify(state));}
    catch {setError('No se pudo guardar en este dispositivo. La sesión solo se conserva mientras esta pantalla esté abierta.');}
@@ -26,7 +29,7 @@ export function FocusPage({profile}){
  const dispatch=action=>{const t=Date.now();setNow(t);setState(s=>focusTransition(s,action,t));};
  const active=state.active;
  const last=state.history[0];
- const selectMode=next=>{setMode(next);setMinutes(defaults[next]);};
+ const selectMode=next=>{setMode(next);setMinutes(preferences[next]);};
  const validMinutes=Number.isInteger(Number(minutes))&&Number(minutes)>=1&&Number(minutes)<=1440;
  const begin=()=>{if(active||mode!=='stopwatch'&&!validMinutes)return;dispatch({type:'start',mode,id:uuidv7(),durationMs:Number(minutes)*60000});};
  return <div className="spaces-page">
@@ -53,5 +56,6 @@ export function FocusPage({profile}){
    {!state.history.length?<p className="muted">Tus sesiones terminadas aparecerán aquí.</p>:<ul className="space-rows">{state.history.map(row=><li key={row.id}><div><strong>{labels[row.mode]} · {formatDuration(row.elapsedMs)}</strong><small>{new Date(row.endedAt).toLocaleString()}</small></div><span className="space-role">{row.outcome==='completed'?'Completada':'Interrumpida'}</span></li>)}</ul>}
    <p className="muted">Historial local limitado a 200 sesiones. No se sincroniza entre dispositivos ni sustituye un registro de tiempo certificado.</p>
   </section>
+  <FocusRecords profile={profile} history={state.history} onPreferences={onPreferences}/>
  </div>;
 }
