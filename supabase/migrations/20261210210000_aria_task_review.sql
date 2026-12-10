@@ -11,6 +11,7 @@ CREATE TABLE public.aria_task_review_receipt (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   blocked_count bigint NOT NULL CHECK (blocked_count >= 0),
   review_day date,
+  approved_reminder_at timestamptz,
   PRIMARY KEY (owner_user_id, request_id),
   UNIQUE(owner_user_id,review_day)
 );
@@ -77,3 +78,28 @@ END
 $daily$;
 REVOKE ALL ON FUNCTION public.aria_daily_task_review(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.aria_daily_task_review(uuid,uuid) TO authenticated;
+
+-- Approval creates exactly one private reminder for the reviewed proposal.
+CREATE FUNCTION public.aria_approve_review_reminder(p_owner uuid,p_request_id uuid,p_when timestamptz)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $approve$
+DECLARE
+  approved_at timestamptz;
+BEGIN
+  PERFORM 1 FROM public.user_profile p JOIN public.aria_task_review_permission g ON g.owner_user_id=p.id
+    WHERE p.id=p_owner AND p.auth_user_id=auth.uid() AND p.account_status='active' AND g.enabled
+    FOR UPDATE OF g FOR SHARE OF p;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Review permission required' USING ERRCODE='42501'; END IF;
+  SELECT approved_reminder_at INTO approved_at FROM public.aria_task_review_receipt
+    WHERE owner_user_id=p_owner AND request_id=p_request_id AND blocked_count>0 AND review_day IS NULL FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Manual review with blocked tasks required' USING ERRCODE='22023'; END IF;
+  IF approved_at IS NOT NULL AND approved_at=p_when THEN RETURN; END IF;
+  IF approved_at IS NOT NULL OR p_when IS NULL OR NOT isfinite(p_when) OR p_when<=clock_timestamp()
+    THEN RAISE EXCEPTION 'Invalid or conflicting reminder time' USING ERRCODE='22023'; END IF;
+  INSERT INTO public.focus_reminder(id,owner_user_id,title,kind,local_start,time_zone,recurrence)
+    VALUES(p_request_id,p_owner,'Revisar tareas bloqueadas','reminder',p_when AT TIME ZONE 'UTC','UTC','once');
+  UPDATE public.aria_task_review_receipt SET approved_reminder_at=p_when
+    WHERE owner_user_id=p_owner AND request_id=p_request_id;
+END
+$approve$;
+REVOKE ALL ON FUNCTION public.aria_approve_review_reminder(uuid,uuid,timestamptz) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.aria_approve_review_reminder(uuid,uuid,timestamptz) TO authenticated;

@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase.js';
 import { uuidv7 } from '../../lib/uuidv7.js';
 import { reviewTrend } from './reviewTrend.js';
+import { ReviewReminder } from './ReviewReminder.jsx';
 
 export function TaskReview({ owner }) {
   const [enabled, setEnabled] = useState(null);
   const [daily, setDaily] = useState(false);
   const [count, setCount] = useState(null);
+  const [reviewId, setReviewId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [history, setHistory] = useState(null);
@@ -48,6 +50,7 @@ export function TaskReview({ owner }) {
         const result = await supabase.rpc('aria_review_blocked_tasks', { p_owner: owner, p_request_id: pending.current });
         if (result.error) throw result.error;
         setCount(result.data);
+        setReviewId(pending.current);
       } else {
         const result = await supabase.rpc('aria_set_task_review', { p_owner: owner, p_enabled: !enabled });
         if (result.error) throw result.error;
@@ -116,6 +119,7 @@ export function TaskReview({ owner }) {
     {enabled && <label><input type="checkbox" disabled={busy} checked={daily} onChange={toggleDaily} />
       Autorizar una revisión automática al abrir o volver a la aplicación, una vez por día UTC</label>}
     {count !== null && <p role="status">{count === 0 ? 'No tienes tareas bloqueadas.' : `Tareas bloqueadas: ${count}. Revisa qué dependencia impide avanzar.`}</p>}
+    {enabled && count > 0 && reviewId && <ReviewReminder key={reviewId} owner={owner} requestId={reviewId} />}
     <button type="button" disabled={busy} onClick={history === null ? readHistory : () => setHistory(null)}>
       {history === null ? 'Consultar historial de revisiones' : 'Ocultar historial de revisiones'}
     </button>

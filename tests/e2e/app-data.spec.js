@@ -6658,6 +6658,7 @@ test('SL10: private task reviews require consent and support revocation', async 
   await mockSupabaseSession(page);
   let enabled = false;
   const receipts = [];
+  const approvals = [];
   await page.route('**/rest/v1/aria_task_review_permission?*', route =>
     route.fulfill({ json: { enabled } }));
   await page.route('**/rest/v1/rpc/aria_set_task_review', route => {
@@ -6671,6 +6672,10 @@ test('SL10: private task reviews require consent and support revocation', async 
     receipts.push(route.request().postDataJSON());
     return route.fulfill({ json: 2 });
   });
+  await page.route('**/rest/v1/rpc/aria_approve_review_reminder', route => {
+    approvals.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
+  });
   await page.goto('/');
   await page.getByLabel('Correo electrónico').fill(authUser.email);
   await page.getByLabel('Contraseña').fill('not-a-real-password');
@@ -6680,6 +6685,11 @@ test('SL10: private task reviews require consent and support revocation', async 
   await page.getByRole('button', { name: 'Revisar bloqueos' }).click();
   await expect(page.getByText(/Tareas bloqueadas: 2/)).toBeVisible();
   expect(receipts).toEqual([{ p_owner: profile.id, p_request_id: expect.stringMatching(/^[a-f0-9]{8}-[a-f0-9]{4}-7/) }]);
+  await page.getByLabel('Fecha y hora local del recordatorio').fill('2035-06-17T15:30');
+  expect(approvals).toHaveLength(0);
+  await page.getByRole('button', { name: 'Confirmar y crear recordatorio' }).click();
+  await expect(page.getByText('Recordatorio guardado en Tiempo y concentración.')).toBeVisible();
+  expect(approvals).toEqual([{ ...receipts[0], p_when: expect.stringMatching(/^2035-06-/) }]);
   await page.getByRole('button', { name: 'Revocar permiso de revisión' }).click();
   await expect(page.getByRole('button', { name: 'Autorizar revisión de bloqueos' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Revisar bloqueos' })).toHaveCount(0);

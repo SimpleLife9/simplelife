@@ -24,6 +24,13 @@ BEGIN
   IF public.aria_review_blocked_tasks(owner_id,request) <> 0 OR
      public.aria_review_blocked_tasks(owner_id,'019a0000-0000-7000-8000-0000000000ab') <> 1
   THEN RAISE EXCEPTION 'receipt replay or task filter failed'; END IF;
+  PERFORM public.aria_approve_review_reminder(owner_id,'019a0000-0000-7000-8000-0000000000ab',now()+interval '1 day');
+  PERFORM public.aria_approve_review_reminder(owner_id,'019a0000-0000-7000-8000-0000000000ab',now()+interval '1 day');
+  IF (SELECT count(*) FROM public.focus_reminder WHERE owner_user_id=owner_id)<>1 THEN RAISE EXCEPTION 'approval count'; END IF;
+  BEGIN
+    PERFORM public.aria_approve_review_reminder(owner_id,'019a0000-0000-7000-8000-0000000000ab',now()+interval '2 days');
+    RAISE EXCEPTION 'replayed different approval accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
   PERFORM public.aria_daily_task_review(owner_id,'019a0000-0000-7000-8000-0000000000ac');
   IF EXISTS(SELECT 1 FROM public.aria_task_review_receipt WHERE review_day IS NOT NULL)
   THEN RAISE EXCEPTION 'daily review ran without permission'; END IF;

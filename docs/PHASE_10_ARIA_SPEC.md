@@ -15,6 +15,8 @@ La revisión diaria requiere un segundo consentimiento. La aplicación solicita 
 
 ## Gates pendientes
 
+Una revisión manual con bloqueos permite proponer un recordatorio privado. El usuario elige la hora local y confirma la creación en Tiempo y concentración. La aprobación verifica nuevamente identidad, permiso y recibo, e inserta el recordatorio y su fecha de aprobación en una transacción. Repetir la misma aprobación devuelve el resultado previo. La revisión diaria carece de autorización para crear recordatorios.
+
 - Asistente contextual y propuestas con confirmación. Verificar el contrato y la autorización real del runtime existente antes de conectarlo.
 - Extender los permisos a las herramientas canónicas restantes, propuestas de copiloto y confirmaciones de acciones sensibles.
 - Aprendizaje confirmado, ejecución en segundo plano con autorización explícita, costes y auditoría con datos mínimos.
