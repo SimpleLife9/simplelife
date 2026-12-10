@@ -197,6 +197,7 @@ BEGIN
  IF NOT FOUND OR coalesce(v_req.pending_with_profile_id,v_req.recipient_profile_id)<>v_actor OR NOT public.space_action_allowed(v_req.space_id,'respond','request',v_req.id) THEN RAISE EXCEPTION 'Request response not allowed' USING ERRCODE='42501'; END IF;
  IF v_req.status='accepted' AND p_decision='accept' THEN SELECT id INTO v_commitment FROM public.space_commitment WHERE request_id=v_req.id; RETURN v_commitment; END IF;
  IF v_req.status<>'requested' AND v_req.status<>'counterproposed' THEN RAISE EXCEPTION 'Request is already resolved' USING ERRCODE='22023'; END IF;
+ IF (SELECT count(*) FROM public.space_member m JOIN public.user_profile p ON p.id=m.profile_id WHERE m.space_id=v_req.space_id AND m.profile_id IN (v_req.requester_profile_id,v_req.recipient_profile_id) AND m.status='active' AND p.account_status='active')<>2 THEN RAISE EXCEPTION 'Both request participants must remain active' USING ERRCODE='42501'; END IF;
  IF p_decision='accept' THEN
   UPDATE public.space_request SET status='accepted',responded_at=now(),response_note=left(p_note,2000),updated_at=now() WHERE id=v_req.id;
   INSERT INTO public.space_commitment(space_id,request_id,owner_profile_id,title,starts_at,time_zone) VALUES(v_req.space_id,v_req.id,v_req.recipient_profile_id,v_req.title,v_req.proposed_at,v_req.time_zone)
@@ -246,6 +247,26 @@ END $$;
 ALTER FUNCTION public.revoke_space_member(uuid,uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.revoke_space_member(uuid,uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.revoke_space_member(uuid,uuid) TO authenticated;
+
+-- Role changes are owner-only; an administrator cannot promote or replace the owner.
+CREATE OR REPLACE FUNCTION public.set_space_member_role(p_space_id uuid,p_profile_id uuid,p_role text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE v_actor uuid; v_old text;
+BEGIN
+ SELECT p.id INTO v_actor FROM public.user_profile p JOIN public.space_member m ON m.profile_id=p.id
+ WHERE p.auth_user_id=auth.uid() AND p.account_status='active' AND m.space_id=p_space_id AND m.status='active' AND m.role='owner';
+ IF v_actor IS NULL OR v_actor=p_profile_id THEN RAISE EXCEPTION 'Only the owner may change another member role' USING ERRCODE='42501'; END IF;
+ IF p_role IS NULL OR p_role NOT IN ('admin','editor','member','viewer') THEN RAISE EXCEPTION 'Invalid role' USING ERRCODE='22023'; END IF;
+ SELECT role INTO v_old FROM public.space_member WHERE space_id=p_space_id AND profile_id=p_profile_id AND status='active' FOR UPDATE;
+ IF NOT FOUND OR v_old='owner' THEN RAISE EXCEPTION 'Active non-owner member required' USING ERRCODE='42501'; END IF;
+ IF v_old=p_role THEN RETURN; END IF;
+ UPDATE public.space_member SET role=p_role WHERE space_id=p_space_id AND profile_id=p_profile_id;
+ INSERT INTO public.space_audit_event(space_id,actor_profile_id,action,object_type,object_id,metadata)
+ VALUES(p_space_id,v_actor,'member.role_changed','member',p_profile_id,jsonb_build_object('old_role',v_old,'new_role',p_role));
+END $$;
+ALTER FUNCTION public.set_space_member_role(uuid,uuid,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.set_space_member_role(uuid,uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.set_space_member_role(uuid,uuid,text) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.set_space_object_acl(p_space_id uuid,p_object_type text,p_object_id uuid,p_subject_profile_id uuid,p_action text,p_effect text)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
@@ -319,9 +340,9 @@ CREATE POLICY shared_space_select ON public.shared_space FOR SELECT TO authentic
 -- Only membership identifiers/roles are shared; private user_profile remains owner-only.
 CREATE POLICY space_member_select ON public.space_member FOR SELECT TO authenticated USING(profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid()) OR public.space_action_allowed(space_id,'administer','space',space_id) OR (status='active' AND public.space_action_allowed(space_id,'view','space',space_id)));
 CREATE POLICY space_invitation_select ON public.space_invitation FOR SELECT TO authenticated USING(invitee_email=lower(auth.jwt()->>'email') OR public.space_action_allowed(space_id,'administer','space',space_id));
-CREATE POLICY space_acl_select ON public.space_object_acl FOR SELECT TO authenticated USING(public.space_action_allowed(space_id,'administer','space',space_id));
+CREATE POLICY space_acl_select ON public.space_object_acl FOR SELECT TO authenticated USING(public.space_action_allowed(space_id,'administer','space',space_id) OR (subject_profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid() AND account_status='active') AND public.space_action_allowed(space_id,'view','space',space_id)));
 CREATE POLICY shared_task_select ON public.shared_task FOR SELECT TO authenticated USING(public.space_action_allowed(space_id,'view','task',id));
-CREATE POLICY shared_task_insert ON public.shared_task FOR INSERT TO authenticated WITH CHECK(created_by_profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid()) AND public.space_action_allowed(space_id,'create','task',id) AND (assignee_profile_id IS NULL OR EXISTS(SELECT 1 FROM public.space_member m WHERE m.space_id=shared_task.space_id AND m.profile_id=shared_task.assignee_profile_id AND m.status='active')));
+CREATE POLICY shared_task_insert ON public.shared_task FOR INSERT TO authenticated WITH CHECK(created_by_profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid()) AND public.space_action_allowed(space_id,'create','task',id) AND (assignee_profile_id IS NULL OR (public.space_action_allowed(space_id,'assign','task',id) AND EXISTS(SELECT 1 FROM public.space_member m WHERE m.space_id=shared_task.space_id AND m.profile_id=shared_task.assignee_profile_id AND m.status='active'))));
 CREATE POLICY shared_task_update ON public.shared_task FOR UPDATE TO authenticated USING(public.space_action_allowed(space_id,'edit','task',id)) WITH CHECK(public.space_action_allowed(space_id,'edit','task',id) AND (assignee_profile_id IS NULL OR EXISTS(SELECT 1 FROM public.space_member m WHERE m.space_id=shared_task.space_id AND m.profile_id=shared_task.assignee_profile_id AND m.status='active')));
 CREATE POLICY shared_task_delete ON public.shared_task FOR DELETE TO authenticated USING(public.space_action_allowed(space_id,'edit','task',id));
 CREATE POLICY shared_list_select ON public.shared_list FOR SELECT TO authenticated USING(public.space_action_allowed(space_id,'view','list',id));
