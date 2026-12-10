@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {StatisticsPage} from '../features/statistics/StatisticsPage.jsx';
 import {ProgressPage} from '../features/progress/ProgressPage.jsx';
 import {TrainingPage} from '../features/training/TrainingPage.jsx';
 import {HabitsPage} from '../features/habits/HabitsPage.jsx';
@@ -45,6 +46,7 @@ export function AppPages({
       {activePage === 'projects' && <ProjectsPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} setActivePage={setActivePage} setMorePage={setMorePage} />}
       {activePage === 'more' && morePage === 'tasks' && <TasksPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
       {activePage === 'more' && morePage === 'notes' && <NotesPage initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} />}
+      {activePage === 'more' && morePage === 'statistics' && <StatisticsPage key={profile.id} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy}/>}
       {activePage === 'more' && morePage === 'progress' && <ProgressPage key={profile.id} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} onOpen={openSearchResult}/>}
       {activePage === 'more' && morePage === 'training' && <TrainingPage key={profile.id} initialRecord={target} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy}/>}
       {activePage === 'more' && morePage === 'habits' && <HabitsPage key={profile.id} initialHabitId={target?.kind==='habit'?target.record_id:habitTarget?.ownerId===profile.id?habitTarget.id:null} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy}/>}
