@@ -6397,8 +6397,8 @@ test('Progress graph: suggested prerequisite does not block until confirmed, the
  await expect(planner.getByText('Prioridad propuesta: Publicar proyecto pendiente',{exact:true})).toBeVisible();
  await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();await page.getByRole('button',{name:'Progreso',exact:true}).click();
  const map=page.getByRole('region',{name:'Mapa de progreso'});await map.getByText('Crear dependencia',{exact:true}).click();
- await map.getByLabel('Elemento que depende').selectOption(a.id);await map.getByLabel('Requisito previo').selectOption(b.id);await map.getByLabel('Justificación').fill('Preparación necesaria');await map.getByRole('button',{name:'Guardar dependencia'}).click();
- const route=page.getByRole('region',{name:'Ruta y requisitos'});await route.getByLabel('Objetivo de la ruta').selectOption(a.id);await route.getByRole('button',{name:'Ver dependencia'}).click();await route.getByRole('button',{name:'Confirmar requisito'}).click();await expect(route.getByText(/Bloqueada por requisito pendiente/).first()).toBeVisible();
+ await map.getByRole('combobox',{name:'Elemento que depende',exact:true}).selectOption(a.id);await map.getByRole('combobox',{name:'Requisito previo',exact:true}).selectOption(b.id);await map.getByLabel('Justificación').fill('Preparación necesaria');await map.getByRole('button',{name:'Guardar dependencia'}).click();
+ const route=page.getByRole('region',{name:'Ruta y requisitos'});await route.getByRole('combobox',{name:'Objetivo de la ruta',exact:true}).selectOption(a.id);await route.getByRole('button',{name:'Ver dependencia'}).click();await route.getByRole('button',{name:'Confirmar requisito'}).click();await expect(route.getByText(/Bloqueada por requisito pendiente/).first()).toBeVisible();
  await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Hoy'}).click();
  await expect(planner.getByText('Prioridad propuesta: Preparar requisito previo',{exact:true})).toBeVisible();await expect(planner.getByText(/Publicar proyecto pendiente — Preparar requisito previo/)).toBeVisible();
 });
