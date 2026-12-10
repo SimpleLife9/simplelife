@@ -58,9 +58,9 @@ DO $$ DECLARE n integer; BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 INSERT INTO public.space_comment(id,space_id,object_type,object_id,body,author_profile_id) VALUES('019a0000-0000-7000-8000-0000000000d5','019a0000-0000-7000-8000-0000000000f0','list','019a0000-0000-7000-8000-0000000000d3','Member comment','019a0000-0000-7000-8000-0000000000b2');
-DO $ BEGIN
+DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.shared_list_item WHERE id='019a0000-0000-7000-8000-0000000000d4') OR NOT EXISTS(SELECT 1 FROM public.space_comment WHERE id='019a0000-0000-7000-8000-0000000000d5') THEN RAISE EXCEPTION 'Member collaboration not visible'; END IF;
-END $;
+END $$;
 SELECT public.complete_shared_task('019a0000-0000-7000-8000-0000000000d1');
 DO $$ BEGIN
  IF (SELECT status FROM public.shared_task WHERE id='019a0000-0000-7000-8000-0000000000d1')<>'completed' THEN RAISE EXCEPTION 'Assignee completion RPC did not update task'; END IF;
@@ -79,9 +79,9 @@ DO $$ BEGIN
  IF (SELECT starts_at FROM public.space_commitment WHERE request_id='019a0000-0000-7000-8000-0000000000e2')<>'2026-12-13 20:00:00+00'::timestamptz THEN RAISE EXCEPTION 'Accepted counterproposal time was not retained'; END IF;
 END $$;
 SELECT public.set_space_member_role('019a0000-0000-7000-8000-0000000000f0','019a0000-0000-7000-8000-0000000000b2','viewer');
-DO $ BEGIN
+DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.space_member WHERE space_id='019a0000-0000-7000-8000-0000000000f0' AND profile_id='019a0000-0000-7000-8000-0000000000b2' AND role='viewer') THEN RAISE EXCEPTION 'Owner role change failed'; END IF;
-END $;
+END $$;
 SELECT public.set_space_member_role('019a0000-0000-7000-8000-0000000000f0','019a0000-0000-7000-8000-0000000000b2','member');
 SELECT public.set_space_object_acl('019a0000-0000-7000-8000-0000000000f0','task','019a0000-0000-7000-8000-0000000000d1','019a0000-0000-7000-8000-0000000000b2','view','deny');
 RESET ROLE;
@@ -95,13 +95,13 @@ RESET ROLE;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a1","email":"space-owner@example.invalid","email_verified":true}',true);
-DO $ BEGIN
+DO $$ BEGIN
  IF (SELECT count(*) FROM public.space_busy_window WHERE id='019a0000-0000-7000-8000-000000000011')<>1 THEN RAISE EXCEPTION 'Shared busy window not visible to active collaborator'; END IF;
-END $;
+END $$;
 SELECT public.revoke_space_member('019a0000-0000-7000-8000-0000000000f0','019a0000-0000-7000-8000-0000000000b2');
-DO $ BEGIN
+DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM public.space_busy_window WHERE id='019a0000-0000-7000-8000-000000000011') THEN RAISE EXCEPTION 'Revoked member availability still visible'; END IF;
-END $;
+END $$;
 
 RESET ROLE;
 
@@ -125,7 +125,7 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 
-DO $ BEGIN
+DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM public.space_busy_window WHERE id='019a0000-0000-7000-8000-000000000011') THEN RAISE EXCEPTION 'Revoked availability not physically withdrawn'; END IF;
  IF has_column_privilege('authenticated','public.shared_task','space_id','UPDATE')
  OR has_column_privilege('authenticated','public.space_request','status','INSERT')
