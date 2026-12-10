@@ -316,7 +316,8 @@ ALTER TABLE public.space_commitment ENABLE ROW LEVEL SECURITY; ALTER TABLE publi
 GRANT SELECT ON public.shared_space,public.space_member,public.space_invitation,public.space_object_acl,public.shared_task,public.shared_list,public.shared_list_item,public.space_comment,public.space_request,public.space_commitment,public.space_audit_event TO authenticated;
 GRANT INSERT,UPDATE,DELETE ON public.shared_task,public.shared_list,public.shared_list_item,public.space_comment,public.space_request TO authenticated;
 CREATE POLICY shared_space_select ON public.shared_space FOR SELECT TO authenticated USING(public.space_action_allowed(id,'view','space',id));
-CREATE POLICY space_member_select ON public.space_member FOR SELECT TO authenticated USING(profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid()) OR public.space_action_allowed(space_id,'administer','space',space_id));
+-- Only membership identifiers/roles are shared; private user_profile remains owner-only.
+CREATE POLICY space_member_select ON public.space_member FOR SELECT TO authenticated USING(profile_id IN (SELECT id FROM public.user_profile WHERE auth_user_id=auth.uid()) OR public.space_action_allowed(space_id,'administer','space',space_id) OR (status='active' AND public.space_action_allowed(space_id,'view','space',space_id)));
 CREATE POLICY space_invitation_select ON public.space_invitation FOR SELECT TO authenticated USING(invitee_email=lower(auth.jwt()->>'email') OR public.space_action_allowed(space_id,'administer','space',space_id));
 CREATE POLICY space_acl_select ON public.space_object_acl FOR SELECT TO authenticated USING(public.space_action_allowed(space_id,'administer','space',space_id));
 CREATE POLICY shared_task_select ON public.shared_task FOR SELECT TO authenticated USING(public.space_action_allowed(space_id,'view','task',id));
