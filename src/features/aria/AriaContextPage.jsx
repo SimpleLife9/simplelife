@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase.js';
+import { TaskReview } from './TaskReview.jsx';
 
 const sources = {
   tasks: {
@@ -57,5 +58,6 @@ export function AriaContextPage({ profile }) {
         rows.length === 0 ? <p>No hay registros en esta consulta.</p> :
           <ul className="space-rows">{rows.map((row) => <li key={row.id}>{sources[scope].title(row)}</li>)}</ul>}
     </section>}
+    <TaskReview key={profile.id} owner={profile.id} />
   </section>;
 }
