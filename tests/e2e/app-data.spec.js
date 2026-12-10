@@ -370,6 +370,13 @@ async function mockSupabaseSession(page, initialData = {}) {
       items.forEach((item,i)=>{const ex=phase4Rows.workout_exercise.find(x=>x.id===item.exercise_id);phase4Rows.workout_session_exercise.push({id:p.p_item_ids[i],owner_user_id:p.p_owner,session_id:p.p_id,exercise_id:ex.id,exercise_name:ex.name,muscle_group:ex.muscle_group,position:i+1});});
       await json(200,p.p_id);return;
     }
+    if(url.pathname==='/rest/v1/rpc/confirm_workout_attendance'&&method==='POST'){
+      const p=request.postDataJSON();const session=phase4Rows.workout_session.find(x=>x.id===p.p_session&&x.status==='completed'&&x.owner_user_id===profile.id);
+      if(!session?.habit_id){await json(403,{code:'42501'});return;}
+      let row=phase4Rows.habit_log.filter(x=>x.habit_id===session.habit_id&&x.day===session.session_date).sort((a,b)=>b.revision-a.revision)[0];
+      const created=!row;if(!row){row={id:p.p_log_id,habit_id:session.habit_id,owner_user_id:profile.id,day:session.session_date,revision:1,habit_version:1,scheduled:true,outcome:'done'};phase4Rows.habit_log.push(row);}
+      await json(200,{habit_id:row.habit_id,log_id:row.id,day:row.day,outcome:row.outcome,created});return;
+    }
     const phase4Table=url.pathname.split('/').at(-1);
     if(Object.hasOwn(phase4Rows,phase4Table)){
       const rows=phase4Rows[phase4Table];
@@ -6355,11 +6362,21 @@ test('Habits: daily record appears in Today without creating a task',async({page
 test('Training: reuse routine and record measured set without duplicating habit',async({page})=>{
  const ex={id:'00000000-0000-7000-8000-000000000902',owner_user_id:profile.id,name:'Remo sentado',muscle_group:'Espalda'};
  const r={id:'00000000-0000-7000-8000-000000000903',owner_user_id:profile.id,name:'Espalda'};
- await mockSupabaseSession(page,{workout_exercise:[ex],workout_routine:[r],workout_routine_item:[{id:'00000000-0000-7000-8000-000000000904',owner_user_id:profile.id,routine_id:r.id,exercise_id:ex.id,position:1}]});
+ const day=await todayInBrowserHavana(page);
+ const habit={id:'00000000-0000-7000-8000-000000000905',owner_user_id:profile.id,name:'Gimnasio',status:'active',weekdays:[1,2,3,4,5,6,7],time_zone:'America/Havana',version:1};
+ await mockSupabaseSession(page,{habit:[habit],habit_revision:[{habit_id:habit.id,owner_user_id:profile.id,version:1,effective_on:day,snapshot:habit}],workout_exercise:[ex],workout_routine:[r],workout_routine_item:[{id:'00000000-0000-7000-8000-000000000904',owner_user_id:profile.id,routine_id:r.id,exercise_id:ex.id,position:1}]});
  await page.goto('/');await page.getByLabel('Correo electrónico').fill(authUser.email);await page.getByLabel('Contraseña').fill('not-a-real-password');await page.getByRole('button',{name:'Iniciar sesión'}).click();
  await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();await page.getByRole('button',{name:'Entrenamiento',exact:true}).click();
- await page.getByLabel('Título',{exact:true}).fill('Mi sesión de espalda');await page.getByLabel('Rutina para reutilizar automáticamente').selectOption(r.id);await page.getByRole('button',{name:'Iniciar sesión de entrenamiento'}).click();
+ await page.getByLabel('Título',{exact:true}).fill('Mi sesión de espalda');await page.getByLabel('Rutina para reutilizar automáticamente').selectOption(r.id);await page.getByLabel('Hábito relacionado (opcional)').selectOption(habit.id);await page.getByRole('button',{name:'Iniciar sesión de entrenamiento'}).click();
  const detail=page.getByRole('region',{name:'Detalle de entrenamiento'});await expect(detail.getByRole('heading',{name:ex.name})).toBeVisible();
  await detail.getByLabel('Repeticiones',{exact:true}).fill('10');await detail.getByLabel('Peso',{exact:true}).fill('20');await detail.getByRole('button',{name:'Registrar serie'}).click();
  await expect(detail.getByText(/Serie 1: 10 repeticiones · 20 kg/)).toBeVisible();await detail.getByRole('button',{name:'Finalizar entrenamiento'}).click();await expect(detail.getByRole('button',{name:'Registrar serie'})).toHaveCount(0);
+ await detail.getByRole('button',{name:'Confirmar asistencia del hábito'}).click();await expect(detail.getByText(/Asistencia registrada\./)).toBeVisible();await detail.getByRole('button',{name:'Confirmar asistencia del hábito'}).click();await expect(detail.getByText(/Asistencia ya registrada; no se duplicó/)).toBeVisible();
+});
+
+test('Habit capture prepares a draft and requires explicit save',async({page})=>{
+ await mockSupabaseSession(page,{});await page.goto('/');await page.getByLabel('Correo electrónico').fill(authUser.email);await page.getByLabel('Contraseña').fill('not-a-real-password');await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();await page.getByRole('button',{name:'Hábitos',exact:true}).click();
+ await page.getByText('Crear borrador por texto o voz',{exact:true}).click();await page.getByLabel('Describe el hábito').fill('Quiero leer 20 minutos todos los días a las 08:30');await page.getByRole('button',{name:'Interpretar hábito'}).click();await page.getByRole('button',{name:'Revisar borrador'}).click();
+ await expect(page.getByLabel('Nombre del hábito')).toHaveValue('Leer');await expect(page.getByLabel('Duración objetivo en minutos')).toHaveValue('20');await expect(page.getByText('Todavía no hay hábitos. Crea el primero.')).toBeVisible();await page.getByRole('button',{name:'Crear hábito',exact:true}).click();await expect(page.getByText('Leer',{exact:true})).toBeVisible();
 });
