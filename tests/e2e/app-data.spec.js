@@ -6653,3 +6653,35 @@ test('SL10: context is requested only after choosing a scope and can be cleared'
   await page.getByRole('button', { name: 'Ocultar consulta' }).click();
   await expect(page.getByText('Tarea contextual de prueba')).toHaveCount(0);
 });
+
+test('SL10: private task reviews require consent and support revocation', async ({ page }) => {
+  await mockSupabaseSession(page);
+  let enabled = false;
+  const receipts = [];
+  await page.route('**/rest/v1/aria_task_review_permission?*', route =>
+    route.fulfill({ json: { enabled } }));
+  await page.route('**/rest/v1/rpc/aria_set_task_review', route => {
+    const payload = route.request().postDataJSON();
+    expect(payload.p_owner).toBe(profile.id);
+    enabled = payload.p_enabled;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/rest/v1/rpc/aria_review_blocked_tasks', route => {
+    expect(enabled).toBe(true);
+    receipts.push(route.request().postDataJSON());
+    return route.fulfill({ json: 2 });
+  });
+  await page.goto('/');
+  await page.getByLabel('Correo electrónico').fill(authUser.email);
+  await page.getByLabel('Contraseña').fill('not-a-real-password');
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await page.getByRole('button', { name: 'Consultar ARIA' }).click();
+  await page.getByRole('button', { name: 'Autorizar revisión de bloqueos' }).click();
+  await page.getByRole('button', { name: 'Revisar bloqueos' }).click();
+  await expect(page.getByText(/Tareas bloqueadas: 2/)).toBeVisible();
+  expect(receipts).toEqual([{ p_owner: profile.id, p_request_id: expect.stringMatching(/^[a-f0-9]{8}-[a-f0-9]{4}-7/) }]);
+  await page.getByRole('button', { name: 'Revocar permiso de revisión' }).click();
+  await expect(page.getByRole('button', { name: 'Autorizar revisión de bloqueos' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Revisar bloqueos' })).toHaveCount(0);
+  await expect(page.getByText(/Tareas bloqueadas: 2/)).toHaveCount(0);
+});

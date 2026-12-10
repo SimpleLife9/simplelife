@@ -66,6 +66,12 @@ export function AppShell({
         <header className="topbar">
           <div className="mobile-brand"><Brand compact /></div>
           <div className="breadcrumb">Mi vida <span>/</span> <strong>{title}</strong></div>
+          {!(activePage === 'more' && morePage === 'aria') && (
+            <button type="button" className="button button-secondary" onClick={() => {
+              onMorePageChange('aria');
+              onNavigate('more');
+            }}>Consultar ARIA</button>
+          )}
           <div className="topbar-right"><span className={`connection-state ${networkAvailable ? 'is-online' : 'is-offline'}`} role="status" aria-live="polite" title="Estado de conectividad informado por el navegador; no confirma que los datos estén sincronizados."><i aria-hidden="true" />{networkAvailable ? 'Con conexión' : 'Sin conexión'}</span><button className="mobile-signout" onClick={onSignOut}>Salir</button></div>
         </header>
 
