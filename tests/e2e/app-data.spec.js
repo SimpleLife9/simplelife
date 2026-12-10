@@ -6735,8 +6735,10 @@ test('SL10: private task reviews require consent and support revocation', async 
   await page.getByRole('button', { name: 'Autorizar revisión de bloqueos' }).click();
   const backgroundToggle = page.getByLabel(/Autorizar revisión en el servidor/);
   await expect(backgroundToggle).not.toBeChecked();
-  await backgroundToggle.check();
+  // Consent is rendered only after the server confirms the write, not on optimistic click.
+  await backgroundToggle.click();
   await expect(backgroundToggle).toBeChecked();
+  await expect(backgroundToggle).toBeEnabled();
   expect(background).toBe(true);
   await page.getByRole('button', { name: 'Revisar bloqueos' }).click();
   await expect(page.getByText(/Tareas bloqueadas: 2/)).toBeVisible();
