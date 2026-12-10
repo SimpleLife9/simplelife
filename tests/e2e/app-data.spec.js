@@ -6501,3 +6501,30 @@ test('SL08: shared spaces page states the private default and submits an explici
   await expect(page.getByText('Espacio privado creado.')).toBeVisible();
   expect(rpcCalls).toEqual([{ p_name: 'Casa', p_kind: 'family' }]);
 });
+
+test('SL08: switching spaces hides previous content and applies the current membership role', async ({page}) => {
+  await mockSupabaseSession(page);
+  const one='019a0000-0000-7000-8000-0000000000f0', two='019a0000-0000-7000-8000-0000000000f2', peer='019a0000-0000-7000-8000-0000000000b2';
+  const rows={
+    shared_space:[{id:one,name:'Equipo privado A',kind:'work',owner_profile_id:profile.id,created_at:'2026-12-10T12:00:00Z'},{id:two,name:'Equipo lector B',kind:'family',owner_profile_id:peer,created_at:'2026-12-10T12:00:00Z'}],
+    space_member:[{space_id:one,profile_id:profile.id,role:'owner',status:'active'},{space_id:one,profile_id:peer,role:'member',status:'active'},{space_id:two,profile_id:profile.id,role:'viewer',status:'active'},{space_id:two,profile_id:peer,role:'owner',status:'active'}],
+    shared_task:[{id:'019a0000-0000-7000-8000-0000000000d1',space_id:one,title:'Contenido exclusivo A',status:'todo',assignee_profile_id:profile.id},{id:'019a0000-0000-7000-8000-0000000000d2',space_id:two,title:'Contenido exclusivo B',status:'todo',assignee_profile_id:null}],
+    shared_list:[],space_invitation:[],space_request:[],space_commitment:[],space_busy_window:[]
+  };
+  await page.route(/\/rest\/v1\/(shared_space|space_member|shared_task|shared_list|space_invitation|space_request|space_commitment|space_busy_window)\?/,async route=>{
+    if(route.request().method()!=='GET')return route.fallback();
+    const url=new URL(route.request().url()),table=url.pathname.split('/').at(-1),space=url.searchParams.get('space_id');
+    const data=space?rows[table].filter(row=>'eq.'+row.space_id===space):rows[table];
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
+  });
+  await page.goto('/');await page.getByLabel('Correo electrónico').fill(authUser.email);await page.getByLabel('Contraseña').fill('not-a-real-password');await page.getByRole('button',{name:'Iniciar sesión'}).click();
+  await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Espacios'}).click();
+  await expect(page.getByText('Contenido exclusivo A',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Completar tarea'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Revocar acceso'})).toBeVisible();
+  await page.getByLabel('Espacio',{exact:true}).selectOption(two);
+  await expect(page.getByText('Contenido exclusivo B',{exact:true})).toBeVisible();
+  await expect(page.getByText('Contenido exclusivo A',{exact:true})).toHaveCount(0);
+  await expect(page.getByLabel('Nueva tarea',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Revocar acceso'})).toHaveCount(0);
+});
