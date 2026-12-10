@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Brand } from '../shared/components/Brand.jsx';
 import { NAV } from './navigation.js';
 
+import { FocusNotificationLink } from '../features/focus/FocusNotificationLink.jsx';
+
 export function AppShell({
   profile,
   email,
@@ -91,6 +93,10 @@ export function AppShell({
 
           {(notice || error) && <div className={`alert ${error ? 'alert-error' : 'alert-success'}`}>{error || notice}<button onClick={onClearAlerts}>×</button></div>}
 
+          <FocusNotificationLink key={profile.id} profileId={profile.id} onOpen={() => {
+            onMorePageChange('focus');
+            onNavigate('more');
+          }} />
           {children}
         </section>
         <footer className="app-footer"><span>SimpleLife v0.1 · Desarrollo</span><span>Privado por defecto</span></footer>
