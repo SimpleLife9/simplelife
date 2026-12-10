@@ -210,6 +210,9 @@ jobs:
       - name: Test typed evidence links and append-only indicator observations
         run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/evidence-indicators.test.sql
 
+      - name: Test deferrals, private weekly review and opt-in pressure settings
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/statistics-review-pressure.test.sql
+
       - name: Test Protected Time to TaskSchedule conflict consent and audit in ephemeral local Postgres
         run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/agenda-protected-time-task-schedule-conflicts.test.sql
 
