@@ -7,6 +7,9 @@ import { ReviewReminder } from './ReviewReminder.jsx';
 export function TaskReview({ owner }) {
   const [enabled, setEnabled] = useState(null);
   const [daily, setDaily] = useState(false);
+  const [background, setBackground] = useState(false);
+  const [suggestReminder, setSuggestReminder] = useState(true);
+  const [feedback, setFeedback] = useState(null);
   const [count, setCount] = useState(null);
   const [reviewId, setReviewId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -22,12 +25,14 @@ export function TaskReview({ owner }) {
     let active = true;
     async function load() {
       try {
-        const result = await supabase.from('aria_task_review_permission').select('enabled,daily_review')
+        const result = await supabase.from('aria_task_review_permission').select('enabled,daily_review,background_review,suggest_reminder')
           .eq('owner_user_id', owner).maybeSingle();
         if (result.error) throw result.error;
         if (active) {
           setEnabled(result.data?.enabled === true);
           setDaily(result.data?.daily_review === true);
+          setBackground(result.data?.background_review === true);
+          setSuggestReminder(result.data?.suggest_reminder !== false);
         }
       } catch {
         if (active) setError('No se pudo consultar el permiso.');
@@ -43,6 +48,7 @@ export function TaskReview({ owner }) {
     setBusy(true);
     setError('');
     setCount(null);
+    setFeedback(null);
     setHistory(null);
     try {
       if (review) {
@@ -55,7 +61,7 @@ export function TaskReview({ owner }) {
         const result = await supabase.rpc('aria_set_task_review', { p_owner: owner, p_enabled: !enabled });
         if (result.error) throw result.error;
         setEnabled(!enabled);
-        if (enabled) setDaily(false);
+        if (enabled) { setDaily(false); setBackground(false); }
       }
       pending.current = null;
     } catch {
@@ -89,6 +95,35 @@ export function TaskReview({ owner }) {
     }
   }
 
+  async function toggleBackground() {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true); setError('');
+    try {
+      const result = await supabase.from('aria_task_review_permission')
+        .update({ background_review: !background }).eq('owner_user_id', owner).eq('enabled', true)
+        .select('background_review').single();
+      if (result.error) throw result.error;
+      setBackground(result.data.background_review === true);
+    } catch {
+      setError('No se pudo confirmar el permiso de revisión con la aplicación cerrada.');
+      setAttempt(value => value + 1);
+    } finally { locked.current = false; setBusy(false); }
+  }
+
+  async function learn(preference) {
+    if (locked.current || !reviewId || feedback !== null) return;
+    locked.current = true; setBusy(true); setError('');
+    try {
+      const result = await supabase.rpc('aria_record_review_feedback', {
+        p_owner: owner, p_request_id: reviewId, p_suggest_reminder: preference,
+      });
+      if (result.error || result.data !== preference) throw Error('feedback_not_confirmed');
+      setSuggestReminder(preference); setFeedback(preference);
+    } catch { setError('No se confirmó tu preferencia.'); }
+    finally { locked.current = false; setBusy(false); }
+  }
+
   async function readHistory() {
     if (locked.current) return;
     locked.current = true;
@@ -97,7 +132,7 @@ export function TaskReview({ owner }) {
     setCompare(false);
     try {
       const result = await supabase.from('aria_task_review_receipt')
-        .select('request_id,created_at,blocked_count').eq('owner_user_id', owner)
+        .select('request_id,created_at,blocked_count,background_run,feedback_suggest_reminder,feedback_at').eq('owner_user_id', owner)
         .order('created_at', { ascending: false }).limit(10);
       if (result.error) throw result.error;
       setHistory(result.data ?? []);
@@ -118,14 +153,22 @@ export function TaskReview({ owner }) {
     {enabled && <button type="button" disabled={busy} onClick={() => run(true)}>Revisar bloqueos</button>}
     {enabled && <label><input type="checkbox" disabled={busy} checked={daily} onChange={toggleDaily} />
       Autorizar una revisión automática al abrir o volver a la aplicación, una vez por día UTC</label>}
+    {enabled && <label><input type="checkbox" disabled={busy} checked={background} onChange={toggleBackground} />
+      Autorizar revisión en el servidor con la aplicación cerrada, una vez por día UTC (solo recuento privado)</label>}
     {count !== null && <p role="status">{count === 0 ? 'No tienes tareas bloqueadas.' : `Tareas bloqueadas: ${count}. Revisa qué dependencia impide avanzar.`}</p>}
-    {enabled && count > 0 && reviewId && <ReviewReminder key={reviewId} owner={owner} requestId={reviewId} />}
+    {enabled && count > 0 && reviewId && <>
+      {suggestReminder && <ReviewReminder key={reviewId} owner={owner} requestId={reviewId} />}
+      <p>Aprendizaje confirmado: elige si quieres que ARIA te sugiera recordatorios en futuras revisiones de bloqueos.</p>
+      <button type="button" disabled={busy || feedback !== null} onClick={() => learn(true)}>Confirmar que sugiera recordatorios</button>
+      <button type="button" disabled={busy || feedback !== null} onClick={() => learn(false)}>Confirmar que no sugiera recordatorios</button>
+      {feedback !== null && <p role="status">Preferencia guardada para futuras revisiones.</p>}
+    </>}
     <button type="button" disabled={busy} onClick={history === null ? readHistory : () => setHistory(null)}>
       {history === null ? 'Consultar historial de revisiones' : 'Ocultar historial de revisiones'}
     </button>
     {history && (history.length ? <ol aria-label="Últimas revisiones">{history.map(row =>
       <li key={row.request_id}><time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString('es')}</time>
-        {' · '}{row.blocked_count} tareas bloqueadas</li>)}</ol> : <p>Todavía no hay revisiones.</p>)}
+        {' · '}{row.blocked_count} tareas bloqueadas{row.background_run ? ' · Revisión en servidor' : ''}{row.feedback_at ? (row.feedback_suggest_reminder ? ' · Sugerir recordatorios' : ' · No sugerir recordatorios') : ''}</li>)}</ol> : <p>Todavía no hay revisiones.</p>)}
     {history?.length > 0 && <label><input type="checkbox" checked={compare} onChange={event => setCompare(event.target.checked)} />
       Comparar mis dos últimos días observados</label>}
     {history && compare && <p role="status">{trend

@@ -223,6 +223,9 @@ jobs:
       - name: Test ARIA permission revocation, owner isolation and private receipts
         run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/aria-task-review.test.sql
 
+      - name: Test SL10 server review consent and confirmed learning
+        run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/aria-background-learning.test.sql
+
       - name: Test ARIA DEV one-use context authorization and isolation
         run: docker exec -i supabase_db_simplelife psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/sql/aria-dev-context.test.sql
 
