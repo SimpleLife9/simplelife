@@ -9,6 +9,7 @@ on:
 permissions:
   contents: read
   issues: read
+  checks: read
 
 concurrency:
   group: simplelife-ci-v2-${{ github.ref }}
@@ -273,10 +274,12 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           EXPECTED_PREVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_PREVIEW_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           node --input-type=module <<'NODE'
           import { createHash } from 'node:crypto';
           import { readFile, appendFile } from 'node:fs/promises';
+          import { findAttestedBranchPreview, readPreviewProvenance } from './scripts/preview-provenance.js';
 
           async function findLatestPreviewDeployment() {
             const response = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments?per_page=100`, {
@@ -316,12 +319,15 @@ jobs:
           while (Date.now() < deadline) {
             try {
               previewDeployment = await findLatestPreviewDeployment();
+              if (!previewDeployment) previewDeployment = await findAttestedBranchPreview(process.env);
               if (!previewDeployment) {
                 lastIssue = `No successful Cloudflare Preview deployment is available yet.`;
                 await new Promise((resolve) => setTimeout(resolve, 5_000));
                 continue;
               }
               previewUrl = previewDeployment.url;
+              const provenance = await readPreviewProvenance(previewUrl, process.env);
+              if (previewDeployment.buildId && provenance.buildId !== previewDeployment.buildId) throw new Error('Preview changed after provider check.');
               console.log(`Verifying Cloudflare Preview ${previewUrl} (deployed source ${previewDeployment.commitHash}); every served build asset must match this CI build byte-for-byte.`);
               const manifestUrl = new URL('/precache-manifest.json', previewUrl);
               manifestUrl.searchParams.set('ci_check', String(Date.now()));
@@ -448,7 +454,9 @@ jobs:
                       console.log('Preview serves the exact production Service Worker (sha256 ' + actualServiceWorkerHash + ').');
                       console.log('Preview app document HTML matches dist/index.html byte-for-byte (' + documentCacheControl + ').');
                       console.log('Preview isolation headers verified (COOP ' + coop + '; COEP ' + coep + ').');
-                      await appendFile(process.env.GITHUB_ENV, 'PWA_BASE_URL=' + previewUrl + '\n');
+                      const finalProvenance = await readPreviewProvenance(previewUrl, process.env);
+                      if (finalProvenance.buildId !== provenance.buildId) throw new Error('Preview changed during asset verification.');
+                      await appendFile(process.env.GITHUB_ENV, 'PWA_BASE_URL=' + previewUrl + '\nPWA_PREVIEW_BUILD_ID=' + provenance.buildId + '\n');
                       process.exit(0);
                     }
                   }
@@ -485,9 +493,14 @@ jobs:
           test -s tests/fixtures/audio/synthetic-spanish-voice.wav
       - name: Verify Cloudflare Preview cold launch after full browser restart
         if: github.event_name == 'pull_request'
+        env:
+          EXPECTED_PREVIEW_HEAD: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_PREVIEW_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           test -n "$PWA_BASE_URL"
+          node scripts/verify-preview-provenance.js
           npm run test:pwa
+          node scripts/verify-preview-provenance.js
 
       - name: Upload browser traces on failure
         if: failure()

@@ -15,3 +15,6 @@
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+/preview-provenance.json
+  Cache-Control: no-store
