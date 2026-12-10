@@ -101,6 +101,12 @@ export default {
     const response = await env.ASSETS.fetch(request);
     const url = new URL(request.url);
 
+    if (url.pathname === "/preview-provenance.json") {
+      const headers = new Headers(response.headers);
+      headers.set("Cache-Control", "no-store");
+      return new Response(response.body, {status: response.status,statusText: response.statusText,headers});
+    }
+
     const isBrowserNavigation = request.headers.get("sec-fetch-mode") === "navigate"
       || request.mode === "navigate";
     const isAppNavigation = request.method === "GET"

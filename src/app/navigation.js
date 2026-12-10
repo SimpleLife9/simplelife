@@ -4,6 +4,7 @@ export const NAV = [
   { id: 'inbox', label: 'Inbox', icon: '↳' },
   { id: 'goals', label: 'Objetivos', icon: '◎' },
   { id: 'projects', label: 'Proyectos', icon: '▤' },
+  { id: 'spaces', label: 'Espacios', icon: '⌂' },
   { id: 'more', label: 'Más', icon: '•••' },
 ];
 
@@ -18,6 +19,8 @@ export function getPageTitle(activePage, morePage) {
         ? 'Objetivos'
         : activePage === 'projects'
           ? 'Proyectos'
+      : activePage === 'spaces'
+        ? 'Espacios compartidos'
           : morePage === 'tasks' ? 'Tareas' : morePage === 'notes' ? 'Notas e ideas' : morePage === 'search' ? 'Buscar' : morePage === 'habits' ? 'Hábitos' : morePage === 'training' ? 'Entrenamiento' : morePage === 'progress' ? 'Progreso' : morePage === 'statistics' ? 'Estadísticas' : 'Listas';
 }
 
@@ -26,6 +29,7 @@ export function getPageDescription(activePage, morePage) {
   if (activePage === 'inbox') return 'Captura primero. Organiza después.';
   if (activePage === 'goals') return 'Conecta lo que quieres con la vida que estás construyendo.';
   if (activePage === 'projects') return 'Resultados concretos, organizados en proyectos.';
+  if (activePage === 'spaces') return 'Coordina tareas y listas con personas a quienes invites.';
   if (morePage === 'tasks') return 'Acciones claras, con prioridad y contexto.';
   if (morePage === 'statistics') return 'Resultados, evidencias e indicadores de tu vida.';
   if (morePage === 'progress') return 'Explora tus requisitos, rutas y oportunidades sin duplicar elementos.';
