@@ -6673,7 +6673,7 @@ test('SL10: context is requested only after choosing a scope and can be cleared'
   const assistant = page.getByRole('region', { name: 'Asistente contextual local' });
   await assistant.getByLabel('Pregunta sobre este contexto').fill('¿Cuántas tareas tengo?');
   await assistant.getByRole('button', { name: 'Preguntar', exact: true }).click();
-  await expect(assistant.getByText(/1 registros visibles/)).toBeVisible();
+  await expect(assistant.getByText(/1 registro visible/)).toBeVisible();
   await assistant.getByLabel('Pregunta sobre este contexto').fill('Crea una tarea');
   await assistant.getByRole('button', { name: 'Preguntar', exact: true }).click();
   await expect(assistant.getByText(/No puedo responder eso/)).toBeVisible();
