@@ -28,6 +28,10 @@ VALUES ('019a0000-0000-7000-8000-000000000011','019a0000-0000-7000-8000-00000000
 DO $$ BEGIN
  IF (SELECT count(*) FROM public.shared_space WHERE id='019a0000-0000-7000-8000-0000000000f0')<>1 THEN RAISE EXCEPTION 'Accepted member cannot see shared space'; END IF;
  IF (SELECT count(*) FROM public.space_member WHERE space_id='019a0000-0000-7000-8000-0000000000f0' AND status='active')<>2 THEN RAISE EXCEPTION 'Active member cannot resolve collaborator roster'; END IF;
+ BEGIN
+  PERFORM public.set_space_member_role('019a0000-0000-7000-8000-0000000000f0','019a0000-0000-7000-8000-0000000000b2','admin');
+  RAISE EXCEPTION 'Member elevated own role';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  IF EXISTS(SELECT 1 FROM public.user_profile WHERE id='019a0000-0000-7000-8000-0000000000a1') THEN RAISE EXCEPTION 'Private profile leaked through membership'; END IF;
 END $$;
 RESET ROLE;
@@ -68,6 +72,11 @@ DO $$ BEGIN
  IF (SELECT owner_profile_id FROM public.space_commitment WHERE request_id='019a0000-0000-7000-8000-0000000000e1')<>'019a0000-0000-7000-8000-0000000000b2' THEN RAISE EXCEPTION 'Commitment owner is not the original recipient'; END IF;
  IF (SELECT starts_at FROM public.space_commitment WHERE request_id='019a0000-0000-7000-8000-0000000000e2')<>'2026-12-13 20:00:00+00'::timestamptz THEN RAISE EXCEPTION 'Accepted counterproposal time was not retained'; END IF;
 END $$;
+SELECT public.set_space_member_role('019a0000-0000-7000-8000-0000000000f0','019a0000-0000-7000-8000-0000000000b2','viewer');
+DO $ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.space_member WHERE space_id='019a0000-0000-7000-8000-0000000000f0' AND profile_id='019a0000-0000-7000-8000-0000000000b2' AND role='viewer') THEN RAISE EXCEPTION 'Owner role change failed'; END IF;
+END $;
+SELECT public.set_space_member_role('019a0000-0000-7000-8000-0000000000f0','019a0000-0000-7000-8000-0000000000b2','member');
 SELECT public.set_space_object_acl('019a0000-0000-7000-8000-0000000000f0','task','019a0000-0000-7000-8000-0000000000d1','019a0000-0000-7000-8000-0000000000b2','view','deny');
 RESET ROLE;
 
