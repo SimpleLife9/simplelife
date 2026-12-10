@@ -52,7 +52,7 @@ const preference = {
 async function mockSupabaseSession(page, initialData = {}) {
   const dailyPlanDecisions = [];
   const executionEvents = [];
-  const phase4Rows=Object.fromEntries(['habit','habit_revision','habit_log','habit_goal_link','habit_pattern_feedback','workout_exercise','workout_routine','workout_routine_item','workout_session','workout_session_exercise','workout_set_log','progress_dependency','progress_dependency_history','progress_node_detail','progress_condition','progress_condition_history','progress_requirement_state'].map(t=>[t,[...(initialData[t]||[])]]));
+  const phase4Rows=Object.fromEntries(['habit','habit_revision','habit_log','habit_goal_link','habit_pattern_feedback','workout_exercise','workout_routine','workout_routine_item','workout_session','workout_session_exercise','workout_set_log','progress_dependency','progress_dependency_history','progress_node_detail','progress_condition','progress_condition_history','progress_requirement_state','success_criterion','success_criterion_state','evidence','evidence_relation','indicator_definition','indicator_observation','task_deferral_event','task_area_attribution','weekly_life_review','life_pressure_preference','life_pressure_checkin'].map(t=>[t,[...(initialData[t]||[])]]));
   const milestoneRows=[...(initialData.projectMilestones||[])];
   let plannerSetting=null;
   const insertedTasks = [];
@@ -387,6 +387,12 @@ async function mockSupabaseSession(page, initialData = {}) {
       const rows=phase4Rows.progress_condition.filter(x=>['confirmed','suggested'].includes(x.status)).map(x=>({...x,prerequisite_node_id:null,condition_state:x.status==='suggested'?'suggested':!x.observed_on?'review':x.comparison==='manual'?x.observed_state:(x.comparison==='gte'?Number(x.observed_value)>=Number(x.target_value):Number(x.observed_value)<=Number(x.target_value))?'satisfied':'pending'}));
       await json(200,rows);return;
     }
+    if(url.pathname==='/rest/v1/success_criterion_state'&&method==='GET'){
+      const rows=phase4Rows.success_criterion.filter(x=>x.owner_user_id===profile.id).map(c=>{
+        const evidence=phase4Rows.evidence.filter(e=>e.status==='active'&&e.provenance==='verified'&&phase4Rows.evidence_relation.some(r=>r.success_criterion_id===c.id&&r.evidence_id===e.id&&r.status==='confirmed'));
+        return {id:c.id,owner_user_id:c.owner_user_id,target_node_id:c.target_node_id,title:c.title,status:c.status,verified_count:evidence.length,criterion_state:c.status==='retired'?'retired':evidence.some(e=>c.comparison==='manual'||(e.unit===c.unit&&(c.comparison==='gte'?Number(e.numeric_value)>=Number(c.target_value):Number(e.numeric_value)<=Number(c.target_value))))?'satisfied':'unproven'};
+      });await json(200,rows);return;
+    }
     const phase4Table=url.pathname.split('/').at(-1);
     if(Object.hasOwn(phase4Rows,phase4Table)){
       const rows=phase4Rows[phase4Table];
@@ -398,10 +404,13 @@ async function mockSupabaseSession(page, initialData = {}) {
         if(phase4Table==='habit_log'){row.scheduled=true;row.habit_version=1;}
         if(phase4Table==='workout_set_log')row.status??='recorded';
         if(phase4Table==='progress_condition'){row.revision=1;row.updated_at=new Date().toISOString();}
+        if(['success_criterion','evidence','indicator_definition'].includes(phase4Table))row.status??='active';
+        if(['success_criterion','evidence_relation'].includes(phase4Table))row.target_node_id=row.goal_id||row.subgoal_id||row.project_id||row.project_milestone_id||null;
+        if(phase4Table==='life_pressure_preference')row.revision=1;
         if(phase4Table==='progress_dependency'){row.revision=1;row.updated_at=new Date().toISOString();phase4Rows.progress_dependency_history.push({dependency_id:row.id,owner_user_id:row.owner_user_id,revision:1,status:row.status,changed_at:row.updated_at});}
         rows.push(row);await json(201,[{id:row.id}]);return;
       }
-      if(method==='PATCH'){matched.forEach(row=>{Object.assign(row,request.postDataJSON(),{updated_at:new Date().toISOString()});if(phase4Table==='progress_condition')row.revision++;
+      if(method==='PATCH'){matched.forEach(row=>{Object.assign(row,request.postDataJSON(),{updated_at:new Date().toISOString()});if(['progress_condition','life_pressure_preference'].includes(phase4Table))row.revision++;
         if(phase4Table==='progress_dependency'){row.revision++;phase4Rows.progress_dependency_history.push({dependency_id:row.id,owner_user_id:row.owner_user_id,revision:row.revision,status:row.status,changed_at:row.updated_at});}});await json(200,matched.map(row=>({id:row.id})));return;}
     }
     if (url.pathname === '/rest/v1/planner_execution_event' && method === 'GET') {
@@ -6426,4 +6435,31 @@ test('Progress conditions require evidence, named alternatives and optional acce
  await detail.getByLabel('Valor observado (USD)',{exact:true}).fill('120');await detail.getByLabel('Fuente o evidencia',{exact:true}).fill('Confirmación manual del saldo');await detail.getByLabel('Fecha de observación',{exact:true}).fill(day);await detail.getByRole('button',{name:'Registrar evidencia manual'}).click();
  await expect(route.getByText(/Alternativas «Vía A» · Una opción satisfecha/)).toBeVisible();await expect(detail.getByText(/Confirmada · Satisfecho/)).toBeVisible();
  await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Hoy'}).click();await expect(page.getByRole('region',{name:'Propuesta de enfoque'}).getByText('Prioridad propuesta: Lanzar tienda',{exact:true})).toBeVisible();
+});
+
+test('SL06: unique original evidence, explicit criterion confirmation and indicator correction',async({page})=>{
+ const goal={id:'00000000-0000-7000-8000-000000000961',owner_user_id:profile.id,entity_type:'goal',title:'Resultado medible',status:'active',unavailable:false,satisfied:false};
+ await mockSupabaseSession(page,{progress_node_detail:[goal]});await page.goto('/');await page.getByLabel('Correo electrónico').fill(authUser.email);await page.getByLabel('Contraseña').fill('not-a-real-password');await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();await page.getByRole('button',{name:'Estadísticas',exact:true}).click();
+ const panel=page.getByRole('region',{name:'Evidencias y criterios'});await panel.getByRole('combobox',{name:'Resultado que evaluar',exact:true}).selectOption(goal.id);
+ await panel.getByText('Crear criterio de éxito',{exact:true}).click();await panel.getByLabel('Nombre del criterio',{exact:true}).fill('Capital confirmado');await panel.getByLabel('Condición de éxito',{exact:true}).fill('Capital mínimo verificable');await panel.getByRole('combobox',{name:'Comparación',exact:true}).selectOption('gte');await panel.getByLabel('Umbral',{exact:true}).fill('100');await panel.getByLabel('Unidad del criterio',{exact:true}).fill('USD');await panel.getByRole('button',{name:'Guardar criterio',exact:true}).click();
+ await expect(panel.getByText(/Sin demostrar/)).toBeVisible();
+ await panel.getByText('Registrar evidencia original',{exact:true}).click();await panel.getByLabel('Título de evidencia',{exact:true}).fill('Saldo registrado');await panel.getByLabel('Fuente original o referencia',{exact:true}).fill('Comprobante manual');await panel.getByLabel('Descripción de evidencia',{exact:true}).fill('Valor registrado por el propietario');await panel.getByRole('combobox',{name:'Procedencia',exact:true}).selectOption('verified');await panel.getByLabel('Valor (opcional)',{exact:true}).fill('120');await panel.getByLabel('Unidad de evidencia',{exact:true}).fill('USD');await panel.getByRole('button',{name:'Guardar evidencia original',exact:true}).click();
+ await panel.getByRole('combobox',{name:'Evidencia original',exact:true}).selectOption({label:'Saldo registrado'});await panel.getByRole('combobox',{name:'Destino específico',exact:true}).selectOption({label:'Capital confirmado'});await panel.getByRole('button',{name:'Proponer vínculo',exact:true}).click();await expect(panel.getByText(/Sin demostrar/)).toBeVisible();await panel.getByRole('button',{name:'Confirmar vínculo',exact:true}).click();await expect(panel.getByText(/Demostrado con evidencia/)).toBeVisible();await expect(panel.getByText(/1 evidencias originales vinculadas/)).toBeVisible();
+ await panel.getByRole('button',{name:'Retirar vínculo',exact:true}).click();await expect(panel.getByText(/Sin demostrar/)).toBeVisible();await expect(panel.getByText('Archivo de evidencias (1)',{exact:true})).toBeVisible();
+ const indicators=page.getByRole('region',{name:'Indicadores',exact:true});await indicators.getByText('Definir indicador',{exact:true}).click();await indicators.getByLabel('Nombre del indicador',{exact:true}).fill('Ventas');await indicators.getByLabel('Unidad del indicador',{exact:true}).fill('CUP');await indicators.getByLabel('Método o fórmula',{exact:true}).fill('Suma declarada del día');await indicators.getByRole('button',{name:'Guardar indicador',exact:true}).click();
+ await indicators.getByRole('combobox',{name:'Consultar indicador',exact:true}).selectOption({label:'Ventas'});await indicators.getByLabel('Valor observado del indicador',{exact:true}).fill('100');await indicators.getByLabel('Fuente de la medición',{exact:true}).fill('Registro inicial');await indicators.getByRole('button',{name:'Registrar observación',exact:true}).click();await expect(indicators.getByText(/100 CUP · registrada|100 CUP · recorded/)).toBeVisible();
+ await indicators.getByLabel('Valor observado del indicador',{exact:true}).fill('110');await indicators.getByLabel('Fuente de la medición',{exact:true}).fill('Corrección');await indicators.getByRole('button',{name:'Registrar observación',exact:true}).click();await expect(indicators.getByText(/110 CUP · recorded · revisión 2/)).toBeVisible();await indicators.getByText('Historial completo (2)',{exact:true}).click();await expect(indicators.getByText(/100 CUP · revisión 1/)).toBeVisible();
+});
+
+test('SL06: period dashboard, weekly review revisions and voluntary pressure emergency exit',async({page})=>{
+ const task={id:'00000000-0000-7000-8000-000000000971',owner_user_id:profile.id,created_by_user_id:profile.id,action:'Tarea vencida de prueba',status:'todo',priority:1,due_date:'2020-01-01',estimated_duration_minutes:20,archived_at:null,deleted_at:null,created_at:'2020-01-01T12:00:00Z',updated_at:'2020-01-01T12:00:00Z'};
+ await mockSupabaseSession(page,{tasks:[task]});await page.goto('/');await page.getByLabel('Correo electrónico').fill(authUser.email);await page.getByLabel('Contraseña').fill('not-a-real-password');await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();await page.getByRole('button',{name:'Estadísticas',exact:true}).click();
+ const dashboard=page.getByRole('region',{name:'Estadísticas por periodo'});await expect(dashboard.getByText('Tareas completadas únicas',{exact:true})).toBeVisible();for(const v of ['day','month','annual','week']){await dashboard.getByRole('combobox',{name:'Periodo estadístico'}).selectOption(v);await expect(dashboard.getByText('Tareas completadas únicas',{exact:true})).toBeVisible();}
+ const review=page.getByRole('region',{name:'Revisión semanal'});await review.getByLabel('Resultados obtenidos',{exact:true}).fill('Revisé mis resultados');await review.getByLabel('Prioridades siguientes',{exact:true}).fill('Ordenar el trabajo');await review.getByRole('button',{name:'Guardar revisión semanal'}).click();await expect(review.getByText('Historial de revisiones (1)',{exact:true})).toBeVisible();
+ await review.getByLabel('Obstáculos y causas',{exact:true}).fill('Falta tiempo');await review.getByRole('button',{name:'Guardar revisión semanal'}).click();await expect(review.getByText('Historial de revisiones (2)',{exact:true})).toBeVisible();
+ const pressure=page.getByRole('region',{name:'Disciplina progresiva'});await expect(pressure.getByRole('status').getByText('Desactivado',{exact:true})).toBeVisible();await pressure.getByLabel('Activar seguimiento voluntario',{exact:true}).check();await pressure.getByLabel('Umbral de advertencia',{exact:true}).fill('1');await pressure.getByRole('button',{name:'Guardar configuración de disciplina'}).click();await expect(pressure.getByRole('status').getByText('Advertencia',{exact:true})).toBeVisible();await pressure.getByRole('combobox',{name:'Posible causa',exact:true}).selectOption('time');await pressure.getByLabel('Medida de recuperación elegida',{exact:true}).fill('Revisar duración');await pressure.getByRole('button',{name:'Confirmar contexto y guardar'}).click();await expect(pressure.getByText('Historial de respuestas (1)',{exact:true})).toBeVisible();
+ await pressure.getByRole('button',{name:'Pausar 24 horas',exact:true}).click();await expect(pressure.getByRole('status').getByText('En pausa',{exact:true})).toBeVisible();await pressure.getByRole('button',{name:'Salida de emergencia: desactivar',exact:true}).click();await expect(pressure.getByRole('status').getByText('Desactivado',{exact:true})).toBeVisible();
+ await page.reload();await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();await page.getByRole('button',{name:'Estadísticas',exact:true}).click();await expect(pressure.getByRole('status').getByText('Desactivado',{exact:true})).toBeVisible();
 });

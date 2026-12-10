@@ -19,6 +19,6 @@ export function usePrivatePagedRows(table,profile,refreshKey,configure=null){
   },row=>JSON.stringify(columns.map(c=>row[c]))).then(rows=>{if(alive)setState({owner,rows,loading:false,localError:''});}).catch(error=>{if(alive)setState({owner,rows:[],loading:false,localError:error.message||'No se pudo consultar el historial completo.'});});
   return()=>{alive=false;};
  },[table,profile?.id,profile?.offlineOnly,online,refreshKey]);
- if(state.owner!==profile?.id||!online||profile?.offlineOnly)return {rows:[],loading:false,localError:!online?'Sin conexión. Historial privado no disponible.':''};
+ if(state.owner!==profile?.id||!online||profile?.offlineOnly)return {rows:[],loading:!!profile?.id&&online&&!profile?.offlineOnly,localError:!online?'Sin conexión. Historial privado no disponible.':''};
  return state;
 }
