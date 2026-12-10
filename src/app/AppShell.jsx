@@ -43,9 +43,9 @@ export function AppShell({
         <div className="sidebar-label">TU ESPACIO</div>
         <nav className="side-nav" aria-label="Navegación principal">
           {NAV.map((item) => (
-            <button key={item.id} className={`nav-item ${activePage === item.id ? 'active' : ''}`} onClick={() => onNavigate(item.id)}>
-              <span className="nav-icon">{item.icon}</span><span>{item.label}</span>
-              {item.id === 'inbox' && <span className="nav-dot" />}
+            <button key={item.id} aria-label={item.label} aria-current={activePage === item.id ? 'page' : undefined} className={`nav-item ${activePage === item.id ? 'active' : ''}`} onClick={() => onNavigate(item.id)}>
+              <span className="nav-icon" aria-hidden="true">{item.icon}</span><span>{item.label}</span>
+              {item.id === 'inbox' && <span className="nav-dot" aria-hidden="true" />}
             </button>
           ))}
         </nav>
@@ -97,8 +97,8 @@ export function AppShell({
       </main>
       <nav className="mobile-nav" aria-label="Navegación móvil">
         {NAV.map((item) => (
-          <button key={item.id} className={activePage === item.id ? 'active' : ''} onClick={() => onNavigate(item.id)}>
-            <span>{item.icon}</span><small>{item.label}</small>
+          <button key={item.id} aria-label={item.label} aria-current={activePage === item.id ? 'page' : undefined} className={activePage === item.id ? 'active' : ''} onClick={() => onNavigate(item.id)}>
+            <span aria-hidden="true">{item.icon}</span><small>{item.label}</small>
           </button>
         ))}
       </nav>
