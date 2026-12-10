@@ -52,7 +52,7 @@ const preference = {
 async function mockSupabaseSession(page, initialData = {}) {
   const dailyPlanDecisions = [];
   const executionEvents = [];
-  const phase4Rows=Object.fromEntries(['habit','habit_revision','habit_log','habit_goal_link','habit_pattern_feedback','workout_exercise','workout_routine','workout_routine_item','workout_session','workout_session_exercise','workout_set_log'].map(t=>[t,[...(initialData[t]||[])]]));
+  const phase4Rows=Object.fromEntries(['habit','habit_revision','habit_log','habit_goal_link','habit_pattern_feedback','workout_exercise','workout_routine','workout_routine_item','workout_session','workout_session_exercise','workout_set_log','progress_dependency','progress_dependency_history','progress_node_detail','progress_condition','progress_condition_history','progress_requirement_state'].map(t=>[t,[...(initialData[t]||[])]]));
   const milestoneRows=[...(initialData.projectMilestones||[])];
   let plannerSetting=null;
   const insertedTasks = [];
@@ -377,6 +377,16 @@ async function mockSupabaseSession(page, initialData = {}) {
       const created=!row;if(!row){row={id:p.p_log_id,habit_id:session.habit_id,owner_user_id:profile.id,day:session.session_date,revision:1,habit_version:1,scheduled:true,outcome:'done'};phase4Rows.habit_log.push(row);}
       await json(200,{habit_id:row.habit_id,log_id:row.id,day:row.day,outcome:row.outcome,created});return;
     }
+    if(url.pathname==='/rest/v1/progress_node_detail'&&method==='GET'){
+      const explicit=phase4Rows.progress_node_detail;
+      const fromTasks=taskRows.map(t=>({id:t.id,owner_user_id:t.owner_user_id,entity_type:'task',title:t.action,status:t.status,unavailable:!!(t.archived_at||t.deleted_at),satisfied:t.status==='completed'&&t.completion_outcome==='complete'}));
+      const rows=[...explicit.filter(x=>!fromTasks.some(t=>t.id===x.id)),...fromTasks];
+      await json(200,rows.filter(x=>x.owner_user_id===profile.id));return;
+    }
+    if(url.pathname==='/rest/v1/progress_requirement_state'&&method==='GET'){
+      const rows=phase4Rows.progress_condition.filter(x=>['confirmed','suggested'].includes(x.status)).map(x=>({...x,prerequisite_node_id:null,condition_state:x.status==='suggested'?'suggested':!x.observed_on?'review':x.comparison==='manual'?x.observed_state:(x.comparison==='gte'?Number(x.observed_value)>=Number(x.target_value):Number(x.observed_value)<=Number(x.target_value))?'satisfied':'pending'}));
+      await json(200,rows);return;
+    }
     const phase4Table=url.pathname.split('/').at(-1);
     if(Object.hasOwn(phase4Rows,phase4Table)){
       const rows=phase4Rows[phase4Table];
@@ -387,9 +397,12 @@ async function mockSupabaseSession(page, initialData = {}) {
         if(phase4Table==='habit'){row.status??='active';row.version=1;phase4Rows.habit_revision.push({habit_id:row.id,owner_user_id:row.owner_user_id,version:1,effective_on:await todayInBrowserHavana(page),snapshot:{...row}});}
         if(phase4Table==='habit_log'){row.scheduled=true;row.habit_version=1;}
         if(phase4Table==='workout_set_log')row.status??='recorded';
+        if(phase4Table==='progress_condition'){row.revision=1;row.updated_at=new Date().toISOString();}
+        if(phase4Table==='progress_dependency'){row.revision=1;row.updated_at=new Date().toISOString();phase4Rows.progress_dependency_history.push({dependency_id:row.id,owner_user_id:row.owner_user_id,revision:1,status:row.status,changed_at:row.updated_at});}
         rows.push(row);await json(201,[{id:row.id}]);return;
       }
-      if(method==='PATCH'){matched.forEach(row=>Object.assign(row,request.postDataJSON(),{updated_at:new Date().toISOString()}));await json(200,matched.map(row=>({id:row.id})));return;}
+      if(method==='PATCH'){matched.forEach(row=>{Object.assign(row,request.postDataJSON(),{updated_at:new Date().toISOString()});if(phase4Table==='progress_condition')row.revision++;
+        if(phase4Table==='progress_dependency'){row.revision++;phase4Rows.progress_dependency_history.push({dependency_id:row.id,owner_user_id:row.owner_user_id,revision:row.revision,status:row.status,changed_at:row.updated_at});}});await json(200,matched.map(row=>({id:row.id})));return;}
     }
     if (url.pathname === '/rest/v1/planner_execution_event' && method === 'GET') {
       await json(200,executionEvents.filter(row=>row.owner_user_id===profile.id));return;
@@ -6379,4 +6392,38 @@ test('Habit capture prepares a draft and requires explicit save',async({page})=>
  await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();await page.getByRole('button',{name:'Hábitos',exact:true}).click();
  await page.getByText('Crear borrador por texto o voz',{exact:true}).click();await page.getByLabel('Describe el hábito').fill('Quiero leer 20 minutos todos los días a las 08:30');await page.getByRole('button',{name:'Interpretar hábito'}).click();await page.getByRole('button',{name:'Revisar borrador'}).click();
  await expect(page.getByLabel('Nombre del hábito')).toHaveValue('Leer');await expect(page.getByLabel('Duración objetivo en minutos')).toHaveValue('20');await expect(page.getByText('Todavía no hay hábitos. Crea el primero.')).toBeVisible();await page.getByRole('button',{name:'Crear hábito',exact:true}).click();await expect(page.getByText('Leer',{exact:true})).toBeVisible();
+});
+
+test('Progress graph: suggested prerequisite does not block until confirmed, then Hoy excludes dependent',async({page})=>{
+ const day=await todayInBrowserHavana(page);
+ const a={id:'00000000-0000-7000-8000-000000000911',owner_user_id:profile.id,created_by_user_id:profile.id,action:'Publicar proyecto pendiente',status:'todo',priority:1,due_date:day,estimated_duration_minutes:20,archived_at:null,deleted_at:null,created_at:'2026-11-19T12:00:00Z',updated_at:'2026-11-19T12:00:00Z'};
+ const b={...a,id:'00000000-0000-7000-8000-000000000912',action:'Preparar requisito previo',priority:2};
+ await mockSupabaseSession(page,{tasks:[a,b]});await page.goto('/');await page.getByLabel('Correo electrónico').fill(authUser.email);await page.getByLabel('Contraseña').fill('not-a-real-password');await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ const planner=page.getByRole('region',{name:'Propuesta de enfoque'});
+ await expect(planner.getByText('Prioridad propuesta: Publicar proyecto pendiente',{exact:true})).toBeVisible();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();await page.getByRole('button',{name:'Progreso',exact:true}).click();
+ const map=page.getByRole('region',{name:'Mapa de progreso'});await map.getByText('Crear dependencia',{exact:true}).click();
+ await map.getByRole('combobox',{name:'Elemento que depende',exact:true}).selectOption(a.id);await map.getByRole('combobox',{name:'Requisito previo',exact:true}).selectOption(b.id);await map.getByLabel('Justificación').fill('Preparación necesaria');await map.getByRole('button',{name:'Guardar dependencia'}).click();
+ const route=page.getByRole('region',{name:'Ruta y requisitos'});await route.getByRole('combobox',{name:'Objetivo de la ruta',exact:true}).selectOption(a.id);await route.getByRole('button',{name:'Ver dependencia'}).click();await route.getByRole('button',{name:'Confirmar requisito'}).click();await expect(route.getByText(/Bloqueada por requisito pendiente/).first()).toBeVisible();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Hoy'}).click();
+ await expect(planner.getByText('Prioridad propuesta: Preparar requisito previo',{exact:true})).toBeVisible();await expect(planner.getByText(/Publicar proyecto pendiente — Preparar requisito previo/)).toBeVisible();
+});
+
+test('Progress conditions require evidence, named alternatives and optional accessible graphical route',async({page})=>{
+ const day=await todayInBrowserHavana(page);
+ const a={id:'00000000-0000-7000-8000-000000000921',owner_user_id:profile.id,created_by_user_id:profile.id,action:'Lanzar tienda',status:'todo',priority:1,due_date:day,estimated_duration_minutes:20,archived_at:null,deleted_at:null,created_at:'2026-11-19T12:00:00Z',updated_at:'2026-11-19T12:00:00Z'};
+ const b={...a,id:'00000000-0000-7000-8000-000000000922',action:'Conseguir permiso',priority:2};
+ const relation={id:'00000000-0000-7000-8000-000000000923',owner_user_id:profile.id,dependent_node_id:a.id,prerequisite_node_id:b.id,status:'confirmed',rationale:'Permiso o capital alternativo',alternative_group:'Vía A',revision:1};
+ await mockSupabaseSession(page,{tasks:[a,b],progress_dependency:[relation]});await page.goto('/');await page.getByLabel('Correo electrónico').fill(authUser.email);await page.getByLabel('Contraseña').fill('not-a-real-password');await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();await page.getByRole('button',{name:'Progreso',exact:true}).click();
+ const route=page.getByRole('region',{name:'Ruta y requisitos'});await route.getByRole('combobox',{name:'Objetivo de la ruta',exact:true}).selectOption(a.id);
+ await expect(route.getByText(/Bloqueada por requisito pendiente/).first()).toBeVisible();
+ await route.getByText('Explorar árbol gráfico',{exact:true}).click();await expect(route.getByRole('img',{name:'Árbol de requisitos confirmados'})).toBeVisible();
+ const conditions=route.getByRole('region',{name:'Condiciones verificables'});await conditions.getByText('Proponer condición',{exact:true}).click();
+ await conditions.getByLabel('Nombre de condición',{exact:true}).fill('Capital alternativo');await conditions.getByLabel('Motivo de la condición',{exact:true}).fill('Financiar con fondos propios');await conditions.getByLabel('Valor objetivo',{exact:true}).fill('100');await conditions.getByLabel('Grupo alternativo de la condición',{exact:true}).fill('Vía A');await conditions.getByRole('button',{name:'Guardar condición sugerida'}).click();
+ await conditions.getByRole('button',{name:'Revisar condición'}).click();await conditions.getByRole('button',{name:'Confirmar condición'}).click();
+ const detail=conditions.getByRole('article',{name:'Detalle de condición'});await expect(detail.getByText(/Confirmada · Revisar evidencia/)).toBeVisible();
+ await detail.getByLabel('Valor observado (USD)',{exact:true}).fill('120');await detail.getByLabel('Fuente o evidencia',{exact:true}).fill('Confirmación manual del saldo');await detail.getByLabel('Fecha de observación',{exact:true}).fill(day);await detail.getByRole('button',{name:'Registrar evidencia manual'}).click();
+ await expect(route.getByText(/Alternativas «Vía A» · Una opción satisfecha/)).toBeVisible();await expect(detail.getByText(/Confirmada · Satisfecho/)).toBeVisible();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Hoy'}).click();await expect(page.getByRole('region',{name:'Propuesta de enfoque'}).getByText('Prioridad propuesta: Lanzar tienda',{exact:true})).toBeVisible();
 });

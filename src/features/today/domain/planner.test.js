@@ -33,3 +33,9 @@ test('confirmed current reservation, confirmed project impact, selected area and
  assert.equal(p.focus.task.id,'b');assert.equal(Object.keys(p.focus.criteria).length,6);
  assert.ok(p.next.find(x=>x.task.id==='c').criteria.equilibrio.includes('explícitamente'));
 });
+
+test('confirmed prerequisite blocks a higher priority; suggested relation never blocks',()=>{
+ const tasks=[task('a',{priority:1}),task('b',{priority:2})];
+ const p=proposeFocus({tasks,today:'2026-12-09',dependencyStates:{a:{status:'blocked'},b:{status:'recommended'}}});
+ assert.equal(p.focus.task.id,'b');assert.ok(p.deferred.includes('a'));assert.match(p.focus.criteria.dependencias,/sugerencias/);
+});

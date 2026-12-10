@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {supabase} from '../../lib/supabase.js';
 import {collectPrivatePages} from './collectPrivatePages.js';
-const keyColumns={habit_revision:['habit_id','version'],habit_goal_link:['habit_id','goal_id'],habit_pattern_feedback:['habit_id','habit_version','pattern_key']};
+const keyColumns={progress_requirement_state:['id','prerequisite_node_id'],habit_revision:['habit_id','version'],habit_goal_link:['habit_id','goal_id'],habit_pattern_feedback:['habit_id','habit_version','pattern_key']};
 export function usePrivatePagedRows(table,profile,refreshKey,configure=null){
  const [state,setState]=useState({owner:null,rows:[],loading:true,localError:''});
  const [online,setOnline]=useState(()=>globalThis.navigator?.onLine!==false);

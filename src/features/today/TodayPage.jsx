@@ -10,7 +10,7 @@ import { SectionTitle } from '../../shared/components/SectionTitle.jsx';
 import { EmptyState } from '../../shared/components/EmptyState.jsx';
 import { completeTodayTask, rescheduleTodayTask } from './services/today-tasks.js';
 
-export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage, setMorePage, openPlannerAgenda, openHabits }) {
+export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage, setMorePage, openPlannerAgenda, openHabits, openProgress }) {
   const { rows: tasks, loading, localError } = useRows('task', profile, refreshKey, (query) => query
     .is('deleted_at', null)
     .order('priority', { ascending: true }).order('created_at', { ascending: false }));
@@ -71,7 +71,7 @@ export function TodayPage({ profile, refreshKey, runAction, busy, setActivePage,
       </div>
     </div>
 
-    {!profile.offlineOnly && <PlannerFocus key={profile.id} dataReady={!loading&&!localError&&!insightLoading&&!insightError} dataError={localError||insightError} tasks={tasks} goals={goals} subgoals={subgoals} projects={projects} taskProjectLinks={taskProjectLinks} areas={areas} contributionRelations={contributionRelations} today={today} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} openAgenda={openPlannerAgenda} />}
+    {!profile.offlineOnly && <PlannerFocus key={profile.id} dataReady={!loading&&!localError&&!insightLoading&&!insightError} dataError={localError||insightError} tasks={tasks} goals={goals} subgoals={subgoals} projects={projects} taskProjectLinks={taskProjectLinks} areas={areas} contributionRelations={contributionRelations} today={today} profile={profile} refreshKey={refreshKey} runAction={runAction} busy={busy} openAgenda={openPlannerAgenda} openProgress={openProgress} />}
 
     <div className="today-insight-grid">
       <HabitDayPanel profile={profile} refreshKey={refreshKey} onOpen={openHabits}/>
