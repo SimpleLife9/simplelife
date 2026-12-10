@@ -6595,3 +6595,37 @@ test('SL09: two tabs share one timer and observe changes without reloading', asy
   await expect(peer.getByRole('timer')).toHaveCount(0);
   await expect(peer.getByText('1 registros locales')).toBeVisible();
 });
+
+test('SL09: private reminder indicator opens focus and honors saved preference', async ({ page }) => {
+  await mockSupabaseSession(page);
+  let preference = { owner_user_id: profile.id, focus_minutes: 25, break_minutes: 5, show_in_app: true };
+  const reminder = { reminder_id: '019a0000-0000-7000-8000-000000000094', kind: 'alarm',
+    title: 'Aviso de prueba', occurrence_at: '2026-12-10T12:00:00Z' };
+  await page.route(/\/rest\/v1\/(focus_session|focus_reminder|focus_due_occurrence|focus_preference)\b/, async route => {
+    const request = route.request();
+    const table = new URL(request.url()).pathname.split('/').at(-1);
+    if (request.method() === 'GET') return route.fulfill({ json:
+      table === 'focus_preference' ? preference : table === 'focus_due_occurrence' ? [reminder] : [] });
+    if (table === 'focus_preference' && request.method() === 'POST') {
+      return route.fulfill({ status: 409, json: { code: '23505', message: 'Existing preference' } });
+    }
+    if (table === 'focus_preference' && request.method() === 'PATCH') {
+      preference = { ...preference, ...request.postDataJSON() };
+      return route.fulfill({ json: [{ owner_user_id: profile.id }] });
+    }
+    return route.fallback();
+  });
+  await page.goto('/');
+  await page.getByLabel('Correo electrónico').fill(authUser.email);
+  await page.getByLabel('Contraseña').fill('not-a-real-password');
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  const indicator = page.getByRole('complementary', { name: 'Avisos privados' });
+  await expect(indicator).toContainText('1 aviso pendiente');
+  await indicator.getByRole('button', { name: 'Revisar avisos' }).click();
+  await expect(page.getByText('Aviso de prueba', { exact: true })).toBeVisible();
+  await page.getByLabel('Mostrar avisos dentro de la aplicación').uncheck();
+  await page.getByRole('button', { name: 'Guardar preferencias' }).click();
+  await expect(page.getByText('Preferencias guardadas.', { exact: true })).toBeVisible();
+  await expect(indicator).toHaveCount(0);
+  expect(preference.show_in_app).toBe(false);
+});
