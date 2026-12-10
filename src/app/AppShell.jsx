@@ -3,6 +3,7 @@ import { Brand } from '../shared/components/Brand.jsx';
 import { NAV } from './navigation.js';
 
 import { FocusNotificationLink } from '../features/focus/FocusNotificationLink.jsx';
+import { DailyTaskReview } from '../features/aria/DailyTaskReview.jsx';
 
 export function AppShell({
   profile,
@@ -105,6 +106,7 @@ export function AppShell({
             onNavigate('more');
           }} />
           {children}
+          <DailyTaskReview key={profile.id} owner={profile.id} />
         </section>
         <footer className="app-footer"><span>SimpleLife v0.1 · Desarrollo</span><span>Privado por defecto</span></footer>
       </main>

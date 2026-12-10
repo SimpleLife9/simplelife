@@ -7,11 +7,17 @@ Contrato: visión maestra §10 y Anexo 142.
 
 Desde Más → ARIA, el usuario puede consultar tareas y objetivos propios de forma explícita. Cada consulta limita campos, filas y propietario. Cambiar u ocultar la consulta invalida las respuestas anteriores. Se mantiene la ruta local de Inbox.
 
+## Herramienta de revisión de bloqueos
+
+El acceso «Consultar ARIA» está disponible desde el encabezado. El titular puede autorizar y revocar la revisión de sus tareas bloqueadas. La función valida la identidad y el permiso en cada consulta, también en los reintentos. Cada recibo conserva la fecha, el identificador y la cantidad. El historial privado muestra las diez últimas revisiones. La comparación de días se calcula a petición del titular con las observaciones que están a la vista.
+
+La revisión diaria requiere un segundo consentimiento. La aplicación solicita la comprobación al abrirse, recuperar conectividad o volver al primer plano. PostgreSQL serializa el permiso, la revocación y la revisión por perfil. Una restricción única limita los recibos automáticos a uno por día UTC y titular, incluso entre dispositivos. Revocar el permiso principal desactiva también la revisión diaria. Estas consultas utilizan SQL en SimpleLife y no llaman a un proveedor de modelos.
+
 ## Gates pendientes
 
 - Asistente contextual y propuestas con confirmación. Verificar el contrato y la autorización real del runtime existente antes de conectarlo.
-- Permisos revocables por herramienta e identidad, confirmación de acciones sensibles y operaciones idempotentes.
+- Extender los permisos a las herramientas canónicas restantes, propuestas de copiloto y confirmaciones de acciones sensibles.
 - Aprendizaje confirmado, ejecución en segundo plano con autorización explícita, costes y auditoría con datos mínimos.
 - Pruebas de aislamiento, revocación, reintentos y acciones sensibles. CI del candidato exacto, Preview y DEV.
 
-La pantalla actual consulta registros existentes. La integración con el runtime de ARIA, el procesamiento externo y las mutaciones de agente siguen pendientes. No se ha activado la ejecución externa.
+La integración con el runtime de ARIA, el procesamiento externo y las mutaciones de agente siguen pendientes. Antes de conectar datos privados se requiere una ruta admitida por el runtime para SimpleLife DEV, emisión de contexto de misión y verificación de modelo, región, retención y cuota según la decisión del proyecto. La función de ejecución en la rama principal de aria-worker conserva la pausa global. El estado desplegado y los permisos específicos de SimpleLife requieren evidencia independiente.

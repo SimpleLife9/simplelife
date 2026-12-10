@@ -24,7 +24,17 @@ BEGIN
   IF public.aria_review_blocked_tasks(owner_id,request) <> 0 OR
      public.aria_review_blocked_tasks(owner_id,'019a0000-0000-7000-8000-0000000000ab') <> 1
   THEN RAISE EXCEPTION 'receipt replay or task filter failed'; END IF;
+  PERFORM public.aria_daily_task_review(owner_id,'019a0000-0000-7000-8000-0000000000ac');
+  IF EXISTS(SELECT 1 FROM public.aria_task_review_receipt WHERE review_day IS NOT NULL)
+  THEN RAISE EXCEPTION 'daily review ran without permission'; END IF;
+  UPDATE public.aria_task_review_permission SET daily_review=true WHERE owner_user_id=owner_id;
+  PERFORM public.aria_daily_task_review(owner_id,'019a0000-0000-7000-8000-0000000000ac');
+  PERFORM public.aria_daily_task_review(owner_id,'019a0000-0000-7000-8000-0000000000ad');
+  IF (SELECT count(*) FROM public.aria_task_review_receipt WHERE review_day IS NOT NULL AND blocked_count=1)<>1
+  THEN RAISE EXCEPTION 'daily receipt not unique'; END IF;
   PERFORM public.aria_set_task_review(owner_id,false);
+  IF EXISTS(SELECT 1 FROM public.aria_task_review_permission WHERE daily_review)
+  THEN RAISE EXCEPTION 'daily review survived revocation'; END IF;
   BEGIN
     PERFORM public.aria_review_blocked_tasks(owner_id,request);
     RAISE EXCEPTION 'revoked permission allowed replay';
