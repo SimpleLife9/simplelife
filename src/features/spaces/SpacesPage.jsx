@@ -121,6 +121,10 @@ export function SpacesPage({ profile, refreshKey, runAction, busy }) {
     if (!readySpace || !canInvite || member.role==='owner' || !window.confirm('¿Revocar el acceso de este miembro y retirar su disponibilidad compartida?')) return;
     return runAction(async()=>{const {error}=await supabase.rpc('revoke_space_member',{p_space_id:selectedSpace.id,p_profile_id:member.profile_id});if(error)throw error;},'Acceso revocado.');
   };
+  const changeRole = (member, nextRole) => {
+    if (!readySpace || role!=='owner' || member.role==='owner' || member.role===nextRole || !window.confirm('¿Cambiar los permisos de este miembro?')) return;
+    return runAction(async()=>{const {error}=await supabase.rpc('set_space_member_role',{p_space_id:selectedSpace.id,p_profile_id:member.profile_id,p_role:nextRole});if(error)throw error;},'Rol actualizado.');
+  };
   const complete = (task) => runAction(async()=>{const {error}=await supabase.rpc('complete_shared_task',{p_task_id:task.id});if(error)throw error;},'Tarea completada.');
   if (loading) return <section className="content-card"><p role="status">Cargando espacios…</p></section>;
 
@@ -141,7 +145,7 @@ export function SpacesPage({ profile, refreshKey, runAction, busy }) {
         {selectedSpace && <>
           <div className="section-title"><h2>{selectedSpace.name}</h2><span>{members.length} miembro{members.length === 1 ? '' : 's'} visibles según tu rol</span></div>
           {readySpace && canInvite && <form className="space-form" onSubmit={invite}><label>Invitar por correo<input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} required placeholder="persona@ejemplo.com" /></label><label>Rol de invitación<select value={inviteRole} onChange={e=>setInviteRole(e.target.value)}><option value="member">Miembro</option><option value="viewer">Solo lectura</option></select></label><button className="button button-primary" disabled={busy}>Preparar invitación</button></form>}
-          <ul className="space-rows">{members.map((member) => <li key={member.profile_id}><strong>{member.profile_id === profile.id ? 'Tú' : 'Miembro del espacio'}</strong><span className="space-role">{member.role}</span>{canInvite && member.role!=='owner' && <button type="button" disabled={busy} onClick={()=>revoke(member)}>Revocar acceso</button>}</li>)}</ul>
+          <ul className="space-rows">{members.map((member) => <li key={member.profile_id}><strong>{member.profile_id === profile.id ? 'Tú' : 'Miembro del espacio'}</strong><span className="space-role">{member.role}</span>{role==='owner' && member.role!=='owner' && <label>Rol de {member.profile_id.slice(-8)}<select value={member.role} disabled={busy} onChange={e=>changeRole(member,e.target.value)}>{['admin','editor','member','viewer'].map(r=><option key={r} value={r}>{r}</option>)}</select></label>}{canInvite && member.role!=='owner' && <button type="button" disabled={busy} onClick={()=>revoke(member)}>Revocar acceso</button>}</li>)}</ul>
         </>}
       </section>
       {selectedSpace && !readySpace && <p role="status">Cargando contenido del espacio…</p>}
