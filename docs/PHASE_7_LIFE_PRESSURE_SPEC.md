@@ -7,3 +7,6 @@ Baseline SL-06: ab195c64221c40005d8189d6982f7cad57db40f8. Contract: Notion Anexo
 - Pause and resume remain explicit; no native app controls, background notifications, remote ARIA or actual restrictions in this phase; later phases SL-09/10/12 own those capabilities.
 - Tests: SL-06 SQL privacy and audit suite remains applicable; new domain tests cover every level, deduplication, date window, hypotheses and unavailable/local disable; new Playwright test covers intervention, editable suggestion and failed server write across reload.
 Acceptance pending exact CI, hosted DEV verification, merge and post-merge CI. No production or SL-08.
+
+## Acceptance checkpoint — 2026-12-10 UTC
+Run 48529172257: 71 steps passed including unit, browser, SQL, build and local PWA. The exact-head Cloudflare Preview gate timed out because no successful deployment was posted (PR #108 has no bot comment). DEV hosted transactional statistics/review/pressure suite passed, 49 migrations unchanged, no synthetic users or profiles left, RLS enabled on all three pressure-related tables and no anonymous read/insert. Retry via a new branch push after PR creation; keep every preview gate intact. No merge until the complete candidate CI passes.
