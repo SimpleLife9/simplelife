@@ -50,3 +50,7 @@ Baseline is SL-07 main and Supabase DEV migration `20261210022730`. Existing cal
 ## Acceptance
 
 Close only after the implemented journeys, exact CI, hosted DEV isolation/idempotency, merge, post-merge CI, Notion Anexo 142 status and evidence readback are complete. Until then status remains OPEN/IMPLEMENTED as appropriate.
+
+## CI and Preview checkpoint — 2026-12-10 UTC
+
+PR #109 was opened after its initial branch push. CI #1153 passed unit and browser suites and applied this migration in ephemeral Postgres; its added SQL assertion harness initially failed because `psql` variables are not interpolated inside a `DO` block. Candidate `034228e` fixes that harness and CI #1154 is validating it. The exact-head Cloudflare Preview check is still waiting for a bot deployment comment. Record a fresh branch commit after PR creation to trigger a new Worker Preview build; the next CI must still compare the deployed commit and every required asset with its own exact build. A stale preview, skipped gate, or production deploy is not acceptable evidence.
