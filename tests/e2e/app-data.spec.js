@@ -6481,3 +6481,23 @@ test('SL07: intervention remains advisory and emergency exit survives an unconfi
  await expect(panel).toHaveAttribute('data-pressure-level','disabled');await expect(panel.getByRole('button',{name:'Confirmar desactivación en la cuenta'})).toBeVisible();await expect(panel.getByLabel('Posible causa')).toHaveCount(0);
 
 });
+
+test('SL08: shared spaces page states the private default and submits an explicit space creation', async ({ page }) => {
+  await mockSupabaseSession(page);
+  const rpcCalls = [];
+  await page.route('**/rest/v1/rpc/create_shared_space', async (route) => {
+    rpcCalls.push(route.request().postDataJSON());
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify('019a0000-0000-7000-8000-0000000000f1') });
+  });
+  await page.goto('/');
+  await page.getByLabel('Correo electrónico').fill(authUser.email);
+  await page.getByLabel('Contraseña').fill('not-a-real-password');
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('button', { name: 'Espacios' }).click();
+  await expect(page.getByRole('heading', { name: 'Espacios compartidos' })).toBeVisible();
+  await expect(page.getByText('Aún no tienes espacios compartidos. Los datos de tu vida personal permanecen privados.')).toBeVisible();
+  await page.getByLabel('Nombre').fill('Casa');
+  await page.getByRole('button', { name: 'Crear', exact: true }).click();
+  await expect(page.getByText('Espacio privado creado.')).toBeVisible();
+  expect(rpcCalls).toEqual([{ p_name: 'Casa', p_kind: 'family' }]);
+});
