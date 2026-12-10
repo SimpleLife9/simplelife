@@ -38,6 +38,8 @@ RESET ROLE;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa00a1","email":"space-owner@example.invalid","email_verified":true}',true);
+INSERT INTO public.shared_list(id,space_id,title,created_by_profile_id) VALUES('019a0000-0000-7000-8000-0000000000d3','019a0000-0000-7000-8000-0000000000f0','Shared list','019a0000-0000-7000-8000-0000000000a1');
+INSERT INTO public.shared_list_item(id,space_id,list_id,title,created_by_profile_id) VALUES('019a0000-0000-7000-8000-0000000000d4','019a0000-0000-7000-8000-0000000000f0','019a0000-0000-7000-8000-0000000000d3','Shared item','019a0000-0000-7000-8000-0000000000a1');
 INSERT INTO public.shared_task(id,space_id,title,assignee_profile_id,created_by_profile_id) VALUES('019a0000-0000-7000-8000-0000000000d1','019a0000-0000-7000-8000-0000000000f0','Shared task','019a0000-0000-7000-8000-0000000000b2','019a0000-0000-7000-8000-0000000000a1');
 INSERT INTO public.space_request(id,space_id,requester_profile_id,recipient_profile_id,title,proposed_at,time_zone)
  VALUES('019a0000-0000-7000-8000-0000000000e1','019a0000-0000-7000-8000-0000000000f0','019a0000-0000-7000-8000-0000000000a1','019a0000-0000-7000-8000-0000000000b2','Drive request','2026-12-11 20:00:00+00','America/New_York');
@@ -55,6 +57,10 @@ DO $$ DECLARE n integer; BEGIN
   RAISE EXCEPTION 'Member unexpectedly created a task';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
+INSERT INTO public.space_comment(id,space_id,object_type,object_id,body,author_profile_id) VALUES('019a0000-0000-7000-8000-0000000000d5','019a0000-0000-7000-8000-0000000000f0','list','019a0000-0000-7000-8000-0000000000d3','Member comment','019a0000-0000-7000-8000-0000000000b2');
+DO $ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.shared_list_item WHERE id='019a0000-0000-7000-8000-0000000000d4') OR NOT EXISTS(SELECT 1 FROM public.space_comment WHERE id='019a0000-0000-7000-8000-0000000000d5') THEN RAISE EXCEPTION 'Member collaboration not visible'; END IF;
+END $;
 SELECT public.complete_shared_task('019a0000-0000-7000-8000-0000000000d1');
 DO $$ BEGIN
  IF (SELECT status FROM public.shared_task WHERE id='019a0000-0000-7000-8000-0000000000d1')<>'completed' THEN RAISE EXCEPTION 'Assignee completion RPC did not update task'; END IF;
@@ -105,6 +111,8 @@ DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM public.shared_space WHERE id='019a0000-0000-7000-8000-0000000000f0') THEN RAISE EXCEPTION 'Non-member can read shared space'; END IF;
  IF EXISTS(SELECT 1 FROM public.space_busy_window) THEN RAISE EXCEPTION 'Non-member can read availability'; END IF;
  IF EXISTS(SELECT 1 FROM public.space_invitation WHERE invitee_email='space-member@example.invalid') THEN RAISE EXCEPTION 'Non-invitee can read invitation'; END IF;
+ IF EXISTS(SELECT 1 FROM public.shared_list_item WHERE id='019a0000-0000-7000-8000-0000000000d4') OR EXISTS(SELECT 1 FROM public.space_comment WHERE id='019a0000-0000-7000-8000-0000000000d5') THEN RAISE EXCEPTION 'Non-member can read collaboration'; END IF;
+ IF EXISTS(SELECT 1 FROM public.space_object_acl WHERE space_id='019a0000-0000-7000-8000-0000000000f0') THEN RAISE EXCEPTION 'Non-member can read ACL'; END IF;
 END $$;
 RESET ROLE;
 
