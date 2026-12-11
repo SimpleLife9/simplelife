@@ -42,3 +42,10 @@ test('goal comparison is fail closed on unverified, stale, future, wrong source,
  for(const bad of [{...policy,sourceReceiptVerified:false},{...policy,now:'2026-12-11T22:02:00Z'},{...policy,now:'2026-12-11T21:59:00Z'}])assert.equal(compareConnectedMetric(x,c,bad),'unproven');
  for(const bad of [{...c,unit:'USD'},{...c,source:'battlecruiser'},{...c,scope:{contactId:other}},{...c,period:{from:'2026-12-10',to:'2026-12-11'}}])assert.equal(compareConnectedMetric(x,bad,policy),'unproven');
 });
+
+test('canonical mixed inventory permits one explicitly undistributed parent opening without adding it twice',()=>{
+ const family={...mixed[0],variantes:[...mixed[0].variantes,{producto_id:null,nombre:'Inventario inicial sin distribuir',valor_inventario:4}]};
+ assert.equal(inventoryValue(ordinary,[family],inventoryArgs).valueMinor,'1300');
+ assert.throws(()=>inventoryValue(ordinary,[{...family,variantes:[...family.variantes,family.variantes.at(-1)]}],inventoryArgs));
+ assert.throws(()=>inventoryValue(ordinary,[{...family,variantes:[{producto_id:null,nombre:'Unknown'}]}],inventoryArgs));
+});

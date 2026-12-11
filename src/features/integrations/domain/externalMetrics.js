@@ -68,11 +68,18 @@ export function inventoryValue(ordinary,mixed,{warehouseId,observedAt,sourceCurr
  const parents=new Set(),variants=new Set();
  uniqueRows(mixed,r=>id(r?.producto_id));
  for(const row of mixed){
+  let unallocatedSeen=false;
   const parent=id(row.producto_id);
   if(variants.has(parent))return fail();
   parents.add(parent);
   if(!Array.isArray(row.variantes))return fail();
   for(const child of row.variantes){
+   // The canonical BC projection may include one undistributed parent opening row.
+   // Its value is already part of the parent aggregate; never add it separately.
+   if(child?.producto_id===null){
+    if(unallocatedSeen||child.nombre!=='Inventario inicial sin distribuir')return fail();
+    unallocatedSeen=true;continue;
+   }
    const key=id(child?.producto_id);
    if(key===parent||variants.has(key)||parents.has(key))return fail();
    variants.add(key);
