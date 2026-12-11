@@ -18,8 +18,8 @@ jobs:
           curl --fail --location --silent --show-error --max-time 120 -o runtime.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b9354/llama-b9354-bin-ubuntu-x64.tar.gz
           echo "aa6195414b139b28591a8b207f2db9fcde2bb5791e8c694bdf450cff7ef87d02  runtime.tar.gz" | sha256sum --check
           tar -xzf runtime.tar.gz
-          curl --fail --location --silent --show-error --max-time 180 -o model.gguf https://huggingface.co/ggml-org/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_0.gguf
-          echo "da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4  model.gguf" | sha256sum --check
+          curl --fail --location --silent --show-error --max-time 180 -o model.gguf https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/daeb8e2d528a760970442092f6bf1e55c3b659eb/Qwen3-1.7B-Q4_K_M.gguf
+          echo "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5  model.gguf" | sha256sum --check
       - name: Run real CPU inference on fixed synthetic inputs without network
         shell: bash
         run: |
