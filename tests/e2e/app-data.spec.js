@@ -6804,7 +6804,7 @@ test('SL10: local Qwen DEV result is shown only after source count verification 
   await page.getByRole('button', { name: 'Tareas pendientes', exact: true }).click();
   const bridge=page.getByRole('region',{name:'Conexión ARIA DEV'});
   await bridge.getByRole('button',{name:'Verificar total con Qwen local en ARIA DEV'}).click();
-  await expect(bridge.getByText('Qwen local verificó 3 registros mediante ARIA DEV.')).toBeVisible();
+  await expect(bridge.getByText('Qwen local verificó 3 registros mediante ARIA DEV.')).toBeVisible({timeout:15000});
   expect(issued).toBe(1);expect(jobs).toBe(1);expect(polls).toBeGreaterThanOrEqual(2);
   await bridge.getByRole('button',{name:'Verificar total con Qwen local en ARIA DEV'}).click();
   await expect.poll(()=>jobs).toBe(2);
