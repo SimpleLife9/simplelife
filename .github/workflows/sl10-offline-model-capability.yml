@@ -1,0 +1,43 @@
+name: SL10 isolated local model capability
+on:
+  push:
+    branches: [sl10-offline-model-capability]
+permissions:
+  contents: read
+jobs:
+  synthetic-local-inference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Download pinned public runtime and model and verify both hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sl10-model"
+          cd "$RUNNER_TEMP/sl10-model"
+          curl --fail --location --silent --show-error --max-time 120 -o runtime.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b9354/llama-b9354-bin-ubuntu-x64.tar.gz
+          echo "aa6195414b139b28591a8b207f2db9fcde2bb5791e8c694bdf450cff7ef87d02  runtime.tar.gz" | sha256sum --check
+          tar -xzf runtime.tar.gz
+          curl --fail --location --silent --show-error --max-time 180 -o model.gguf https://huggingface.co/ggml-org/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_0.gguf
+          echo "da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4  model.gguf" | sha256sum --check
+      - name: Run real CPU inference on fixed synthetic inputs without network
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/sl10-model"
+          bin="$(find . -type f -name llama-cli | head -n 1)"
+          test -n "$bin"
+          bin="$(realpath "$bin")"
+          export LD_LIBRARY_PATH="$(dirname "$bin")"
+          prompt=$'<|im_start|>user\nResponde solamente con el número resultado de 2+3. /no_think<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
+          sudo --preserve-env=LD_LIBRARY_PATH unshare --net -- "$bin" -m "$PWD/model.gguf" -p "$prompt" -n 32 -c 1024 -t 2 --temp 0 --no-conversation --no-display-prompt > output.txt 2>runtime.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text=Path("output.txt").read_text()
+          assert re.search(r"(?m)^\s*5[.!]?\s*$",text), repr(text[:1000])
+          print("REAL CPU INFERENCE: PASS; answer=5; fixed synthetic prompt; network namespace isolated; no provider/API charges.")
+          PY
+      - name: Remove temporary model and runtime
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/sl10-model"
