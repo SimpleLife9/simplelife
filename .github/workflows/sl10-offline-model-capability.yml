@@ -9,6 +9,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
+      - name: Checkout diagnostic code only
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Download pinned public runtime and model and verify both hashes
         shell: bash
         run: |
@@ -29,26 +33,7 @@ jobs:
           test -n "$bin"
           bin="$(realpath "$bin")"
           export LD_LIBRARY_PATH="$(dirname "$bin")"
-          check_status=0
-          prompt=$'<|im_start|>user\nResponde solamente con el número resultado de 2+3. /no_think<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
-          sudo --preserve-env=LD_LIBRARY_PATH unshare --net -- timeout 90s "$bin" -m "$PWD/model.gguf" -p "$prompt" -n 32 -c 1024 -t 2 --temp 0 --no-conversation --no-display-prompt < /dev/null > output.txt 2>runtime.log || { tail -n 40 runtime.log; exit 1; }
-          python3 - <<'PY' || check_status=1
-          import re
-          from pathlib import Path
-          text=Path("output.txt").read_text().strip().removesuffix("[end of text]").strip()
-          assert re.fullmatch(r"5[.!]?",text), repr(text[:1000])
-          print("REAL CPU INFERENCE: PASS; answer=5; fixed synthetic prompt; network namespace isolated; no provider/API charges.")
-          PY
-          prompt=$'<|im_start|>user\nContexto sintético: 3 tareas pendientes y 1 objetivo activo. ¿Cuántas tareas pendientes hay? Responde solo con un número. /no_think<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
-          sudo --preserve-env=LD_LIBRARY_PATH unshare --net -- timeout 90s "$bin" -m "$PWD/model.gguf" -p "$prompt" -n 32 -c 1024 -t 2 --temp 0 --no-conversation --no-display-prompt < /dev/null > context.txt 2>runtime.log || { tail -n 40 runtime.log; exit 1; }
-          python3 - <<'PY' || check_status=1
-          import re
-          from pathlib import Path
-          text=Path("context.txt").read_text().strip().removesuffix("[end of text]").strip()
-          assert re.fullmatch(r"3[.!]?",text), repr(text[:1000])
-          print("REAL CPU CONTEXT INFERENCE: PASS; pending tasks=3; synthetic context only; network namespace isolated.")
-          PY
-          exit "$check_status"
+          sudo --preserve-env=LD_LIBRARY_PATH unshare --net -- python3 "$GITHUB_WORKSPACE/dev/aria/local-model/synthetic_count_probe.py" "$bin" "$PWD/model.gguf"
       - name: Remove temporary model and runtime
         if: always()
         run: rm -rf "$RUNNER_TEMP/sl10-model"
