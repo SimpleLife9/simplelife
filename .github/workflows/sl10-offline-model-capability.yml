@@ -34,15 +34,11 @@ jobs:
           python3 - <<'PY'
           import re
           from pathlib import Path
-          text=Path("output.txt").read_text().strip()
-          text=text.removesuffix("[end of text]").strip()
+          text=Path("output.txt").read_text().strip().removesuffix("[end of text]").strip()
           assert re.fullmatch(r"5[.!]?",text), repr(text[:1000])
           print("REAL CPU INFERENCE: PASS; answer=5; fixed synthetic prompt; network namespace isolated; no provider/API charges.")
           PY
-          prompt=
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/sl10-model"
-<|im_start|>user\nContexto sintético: 3 tareas pendientes y 1 objetivo activo. ¿Cuántas tareas pendientes hay? Responde solo con un número. /no_think<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
+          prompt=$'<|im_start|>user\nContexto sintético: 3 tareas pendientes y 1 objetivo activo. ¿Cuántas tareas pendientes hay? Responde solo con un número. /no_think<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
           sudo --preserve-env=LD_LIBRARY_PATH unshare --net -- timeout 90s "$bin" -m "$PWD/model.gguf" -p "$prompt" -n 32 -c 1024 -t 2 --temp 0 --no-conversation --no-display-prompt < /dev/null > context.txt 2>runtime.log || { tail -n 40 runtime.log; exit 1; }
           python3 - <<'PY'
           import re
