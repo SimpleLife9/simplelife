@@ -17,6 +17,13 @@ END $disabled$;
 RESET ROLE;
 UPDATE private.aria_dev_context_config SET enabled=true WHERE id;
 SET LOCAL ROLE authenticated;
+DO $qa_denied$ BEGIN
+ BEGIN PERFORM public.aria_dev_issue_context_ticket('tasks'); RAISE EXCEPTION 'non QA profile allowed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $qa_denied$;
+RESET ROLE;
+INSERT INTO private.aria_dev_qa_profile(owner_user_id) VALUES('019a0000-0000-7000-8000-000000000093'),('019a0000-0000-7000-8000-000000000094');
+SET LOCAL ROLE authenticated;
 DO $issue$ BEGIN
   PERFORM set_config('test.ticket',public.aria_dev_issue_context_ticket('tasks'),true);
   PERFORM set_config('test.revoked',public.aria_dev_issue_context_ticket('goals'),true);
@@ -61,5 +68,19 @@ DO $invalid$ BEGIN
   BEGIN PERFORM public.aria_dev_redeem_context_ticket(current_setting('test.expired')); RAISE EXCEPTION 'expired accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $invalid$;
+RESET ROLE;
+DO $cap$ BEGIN
+ IF (SELECT used FROM private.aria_dev_redemption_budget WHERE day_utc=(clock_timestamp() AT TIME ZONE 'UTC')::date)<>2 THEN RAISE EXCEPTION 'bad consumption count'; END IF;
+ UPDATE private.aria_dev_redemption_budget SET used=5 WHERE day_utc=(clock_timestamp() AT TIME ZONE 'UTC')::date;
+END $cap$;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0093"}',true);
+SELECT set_config('test.overbudget',public.aria_dev_issue_context_ticket('tasks'),true);
+RESET ROLE;
+SET LOCAL ROLE anon;
+DO $limit$ BEGIN
+ BEGIN PERFORM public.aria_dev_redeem_context_ticket(current_setting('test.overbudget')); RAISE EXCEPTION 'daily limit failed';
+ EXCEPTION WHEN program_limit_exceeded THEN NULL; END;
+END $limit$;
 RESET ROLE;
 ROLLBACK;
