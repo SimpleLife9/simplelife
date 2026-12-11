@@ -51,6 +51,12 @@ function live(c,now){challengeArray(c);const n=ms(now);if(n<ms(c.issuedAt)||n>=m
 function sameScope(a,b){return JSON.stringify(metricSpec(a.source,a.metric,a.scope))===JSON.stringify(metricSpec(b.source,b.metric,b.scope))}
 function matches(a,b){return a.source===b.source&&a.metric===b.metric&&a.unit===b.unit&&sameScope(a,b)&&JSON.stringify(periodParts(a.period))===JSON.stringify(periodParts(b.period))}
 function sameKey(k,usage){if(!k||k.algorithm?.name!=='Ed25519'||!k.usages?.includes(usage)||k.type!==(usage==='sign'?'private':'public'))return fail();return k}
+export async function verifyChallenge(envelope,{destinationPublicKey,now}){
+ if(!exact(envelope,['challenge','signature'])||typeof envelope.signature!=='string'||!SIG.test(envelope.signature))return fail();
+ const c=envelope.challenge;live(c,now);
+ if(!await crypto.subtle.verify('Ed25519',sameKey(destinationPublicKey,'verify'),fromHex(envelope.signature),bytes(challengeArray(c))))return fail();
+ return c;
+}
 export async function signChallenge(challenge,privateKey){
  return {challenge,signature:toHex(await crypto.subtle.sign('Ed25519',sameKey(privateKey,'sign'),bytes(challengeArray(challenge))))};
 }
@@ -59,9 +65,11 @@ export async function signChallenge(challenge,privateKey){
 // source permission and returns a fresh bounded projection, not caller input.
 export async function issueReceipt(envelope,{destinationPublicKey,sourcePrivateKey,sourceKeyId,expectedSource,now,authorizeAndRead}){
  if(!exact(envelope,['challenge','signature'])||typeof envelope.signature!=='string'||!SIG.test(envelope.signature)||typeof authorizeAndRead!=='function')return fail();
- const c=envelope.challenge;live(c,now);
- if(c.source!==expectedSource||!await crypto.subtle.verify('Ed25519',sameKey(destinationPublicKey,'verify'),fromHex(envelope.signature),bytes(challengeArray(c))))return fail();
+ const readTime=typeof now==='function'?now:()=>now;
+ const c=await verifyChallenge(envelope,{destinationPublicKey,now:readTime()});
+ if(c.source!==expectedSource)return fail();
  const o=await authorizeAndRead(c);
+ now=readTime();live(c,now);
  if(!o||!matches(o,c)||o.minorUnitScale!==2)return fail();
  if(ms(o.observedAt)<ms(c.issuedAt)||ms(o.observedAt)>ms(now))return fail();
  const r={v:1,audience:c.audience,nonce:c.nonce,binding:c.binding,source:c.source,metric:c.metric,scope:c.scope,unit:c.unit,period:c.period,observedAt:o.observedAt,issuedAt:now,expiresAt:c.expiresAt,valueMinor:o.valueMinor,minorUnitScale:2,quality:o.quality,receiptId:crypto.randomUUID(),keyId:sourceKeyId};
