@@ -13,7 +13,7 @@ const result=async p=>{const x=await p;if(x?.error||x?.data===undefined||x?.data
 // origin. Authenticate via the source session, not a SimpleLife token.
 // The per-request approval is displayed in that source application BEFORE
 // POST. The source authorization callback must also validate scope and actor.
-export function createSourceHandler({source,origin,enabled=false,authenticate,authorize,keys,clock=date,inventoryComplete}){
+export function createSourceHandler({source,origin,enabled=false,authenticate,authorize,keys,clock=date,inventorySnapshot}){
  return async req=>{
   if(!enabled||!allowedRequest(req,origin))return response({error:'unavailable'},403);
   try{
@@ -30,10 +30,9 @@ export function createSourceHandler({source,origin,enabled=false,authenticate,au
     if(c.metric==='inventory_value'){
      // An independent complete-read gate is mandatory. Two successful RPCs
      // alone do not establish snapshot consistency or coverage.
-     if(typeof inventoryComplete!=='function')return fail();
-     const [ordinary,mixed]=await Promise.all([result(u.rpc('inventario_enriquecido',args)),result(u.rpc('inventario_mixto_enriquecido',args))]);
-     const complete=await inventoryComplete(u,c,ordinary,mixed);
-     return inventoryValue(ordinary,mixed,{warehouseId:c.scope.warehouseId,observedAt:clock(),sourceCurrency:c.unit,complete});
+     if(typeof inventorySnapshot!=='function')return fail();
+     const snapshot=await inventorySnapshot(u,c);
+     return inventoryValue(snapshot?.ordinary,snapshot?.mixed,{warehouseId:c.scope.warehouseId,observedAt:clock(),sourceCurrency:c.unit,complete:snapshot?.complete});
     }
     const report=await result(u.rpc('bc_reportes_jornadas_cerradas',{...args,p_desde:c.period.from,p_hasta:c.period.to}));
     return closedSales(report,{warehouseId:c.scope.warehouseId,from:c.period.from,to:c.period.to,observedAt:clock(),sourceCurrency:c.unit,...(c.metric==='closed_jornada_sales'?{jornadaId:c.scope.jornadaId}:{})});

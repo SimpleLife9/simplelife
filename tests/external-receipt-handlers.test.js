@@ -38,3 +38,17 @@ test('source refuses wrong origin, missing consent, disabled feature and denied 
  assert.equal((await createSourceHandler({...options,authorize:async()=>false})(post(sourceOrigin,{envelope,approve:true}))).status,403);
  assert.equal(reads(),0);
 });
+
+test('BattleCruiser refuses inventory without independently complete snapshot',async()=>{
+ const dest=await crypto.subtle.generateKey('Ed25519',false,['sign','verify']),source=await crypto.subtle.generateKey('Ed25519',false,['sign','verify']);
+ const c={...challenge,source:'battlecruiser',metric:'inventory_value',scope:{warehouseId:contactId}};
+ const {signChallenge}=await import('../dev/sl11/receipt-protocol.mjs');
+ const envelope=await signChallenge(c,dest.privateKey);
+ let reads=0;
+ const opts={source:'battlecruiser',origin:sourceOrigin,enabled:true,authenticate:async()=>({id:userId,rpc:async()=>{reads++;throw Error('unexpected separate read')}}),authorize:async()=>true,keys:{destinationPublicKey:dest.publicKey,sourcePrivateKey:source.privateKey,sourceKeyId:'bc-v1'},clock:()=>now};
+ assert.equal((await createSourceHandler(opts)(post(sourceOrigin,{envelope,approve:true}))).status,403);
+ const ordinary=[{producto_id:receiptId,cantidad:2,costo_promedio:4,valor_inventario:8}];
+ assert.equal((await createSourceHandler({...opts,inventorySnapshot:async()=>({ordinary,mixed:[],complete:false})})(post(sourceOrigin,{envelope,approve:true}))).status,403);
+ const r=await createSourceHandler({...opts,inventorySnapshot:async()=>({ordinary,mixed:[],complete:true})})(post(sourceOrigin,{envelope,approve:true}));
+ assert.equal(r.status,200);assert.equal((await r.json()).receipt.valueMinor,'800');assert.equal(reads,0);
+});
