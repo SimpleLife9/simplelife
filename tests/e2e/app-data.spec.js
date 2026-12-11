@@ -6760,3 +6760,58 @@ test('SL10: private task reviews require consent and support revocation', async 
   await expect(page.getByRole('button', { name: 'Revisar bloqueos' })).toHaveCount(0);
   await expect(page.getByText(/Tareas bloqueadas: 2/)).toHaveCount(0);
 });
+
+test('SL10: local Qwen DEV result is shown only after source count verification and pending work can be revoked', async ({ page }) => {
+  await mockSupabaseSession(page);
+  const origin = 'http://127.0.0.1:5173';
+  const cors = {'access-control-allow-origin':origin,'access-control-allow-methods':'POST, OPTIONS',
+    'access-control-allow-headers':'content-type, apikey, authorization, x-client-info',
+    'content-type':'application/json'};
+  let issued=0, jobs=0, polls=0, canceled=0, revocations=0;
+  await page.route('**/rest/v1/rpc/aria_dev_issue_context_ticket', route => {
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+    expect(route.request().postDataJSON()).toEqual({p_scope:'tasks'});
+    issued++;
+    return route.fulfill({status:200,headers:cors,body:JSON.stringify('a'.repeat(64))});
+  });
+  await page.route('**/rest/v1/rpc/aria_dev_revoke_context_tickets', route => {
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+    revocations++;
+    return route.fulfill({status:200,headers:cors,body:'0'});
+  });
+  await page.route('https://kooelfiycieuarlgjonz.supabase.co/functions/v1/simplelife-context-v1', route => {
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+    const payload=route.request().postDataJSON();
+    expect(Object.keys(payload).sort()).toEqual(payload.mode==='infer'?['mode','ticket']:['job_id','mode','ticket']);
+    expect(payload.ticket).toBe('a'.repeat(64));
+    if(payload.mode==='infer'){
+      jobs++;
+      return route.fulfill({status:202,headers:cors,body:JSON.stringify({environment:'ARIA_DEV',mode:'local_count_inference',model_inference:'pending',scope:'tasks',count:3,job_id:`11111111-1111-4111-8111-11111111111${jobs}`})});
+    }
+    if(payload.mode==='cancel'){
+      canceled++;
+      return route.fulfill({status:200,headers:cors,body:JSON.stringify({environment:'ARIA_DEV',mode:'local_count_inference',status:'canceled',count:3,answer:null,accepted:false})});
+    }
+    polls++;
+    return route.fulfill({status:200,headers:cors,body:JSON.stringify({environment:'ARIA_DEV',mode:'local_count_inference',status:jobs===1&&polls>=2?'completed':'claimed',count:3,answer:jobs===1&&polls>=2?'3':null,accepted:jobs===1&&polls>=2?true:null})});
+  });
+  await page.goto('/');
+  await page.getByLabel('Correo electrónico').fill(authUser.email);
+  await page.getByLabel('Contraseña').fill('not-a-real-password');
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('button', { name: 'Más', exact: true }).click();
+  await page.getByRole('button', { name: 'ARIA', exact: true }).click();
+  await page.getByRole('button', { name: 'Tareas pendientes', exact: true }).click();
+  const bridge=page.getByRole('region',{name:'Conexión ARIA DEV'});
+  await bridge.getByRole('button',{name:'Verificar total con Qwen local en ARIA DEV'}).click();
+  await expect(bridge.getByText('Qwen local verificó 3 registros mediante ARIA DEV.')).toBeVisible({timeout:15000});
+  expect(issued).toBe(1);expect(jobs).toBe(1);expect(polls).toBeGreaterThanOrEqual(2);
+  await bridge.getByRole('button',{name:'Verificar total con Qwen local en ARIA DEV'}).click();
+  await expect.poll(()=>jobs).toBe(2);
+  await expect.poll(()=>polls).toBeGreaterThanOrEqual(3);
+  await bridge.getByRole('button',{name:'Retirar autorización DEV'}).click();
+  await expect.poll(()=>canceled).toBeGreaterThanOrEqual(1);
+  await expect.poll(()=>revocations).toBe(1);
+  await expect(bridge.getByText('Qwen local verificó 3 registros mediante ARIA DEV.')).toHaveCount(0);
+});
+
