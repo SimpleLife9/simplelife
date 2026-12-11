@@ -25,12 +25,12 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/sl10-model"
-          bin="$(find . -type f -name llama-cli | head -n 1)"
+          bin="$(find . -type f -name llama-completion | head -n 1)"
           test -n "$bin"
           bin="$(realpath "$bin")"
           export LD_LIBRARY_PATH="$(dirname "$bin")"
           prompt=$'<|im_start|>user\nResponde solamente con el número resultado de 2+3. /no_think<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
-          sudo --preserve-env=LD_LIBRARY_PATH unshare --net -- "$bin" -m "$PWD/model.gguf" -p "$prompt" -n 32 -c 1024 -t 2 --temp 0 --no-conversation --no-display-prompt > output.txt 2>runtime.log
+          sudo --preserve-env=LD_LIBRARY_PATH unshare --net -- timeout 90s "$bin" -m "$PWD/model.gguf" -p "$prompt" -n 32 -c 1024 -t 2 --temp 0 --no-conversation --no-display-prompt < /dev/null > output.txt 2>runtime.log || { tail -n 40 runtime.log; exit 1; }
           python3 - <<'PY'
           import re
           from pathlib import Path
