@@ -1,0 +1,12 @@
+# SL-11 DEV source receipt protocol (candidate)
+
+No source deployment or actual account connection yet. Both source databases currently have only LIVE projects available. CuevaCoin's official login and FORTUNA dispatch explicitly restrict origin to its own application. Do not change CORS or send a CuevaCoin password/JWT to SimpleLife as a workaround. BattleCruiser has authenticated report RPCs but no purpose-bound SimpleLife source grant.
+
+## Proposed handshake
+
+1. A signed-in SimpleLife owner selects a privately owned goal and exact metric/scope/period. The destination server generates a random nonce and opaque binding (never user ID), stores a pending challenge with expiry <=5 min, signs with its DEV key. Source and destination keys must be pinned independently, not supplied by an untrusted browser.
+2. In the existing source application's own authenticated origin, the user reviews and approves that exact signed challenge. Source-side code validates its session, owner/resource permissions, read-only scope, purpose and challenge, obtains a fresh complete projection, and issues an Ed25519-signed minimal receipt. No raw business rows, names, transaction descriptions, source JWT or privileged key crosses the application boundary. A manual copy/paste of a receipt, if used in initial DEV, is not a copy/paste of credentials.
+3. SimpleLife server verifies source signature, pinned key ID, audience, challenge nonce and binding, exact scope, unit and period, fresh times, scalar and classification. Persist via an atomic transaction that revalidates current consent and owner, consumes nonce and unique receipt ID, and records immutable provenance. Revocation, concurrent redemption and replay must fail; a verified signature alone is NOT enough.
+4. Display only trusted receipts and historical/stale distinction. A source estimate never auto-completes a goal. No source write operations. Any live source-side release requires the existing source governance and explicit authorization; do not change those production apps to create a DEV test.
+
+The pure protocol library and generated ephemeral key tests implement cryptographic envelope validation, not source identity, key provisioning, transport, atomic persistence or source release. Do not advertise a live integration yet. The next increment must connect authenticated source handlers to this protocol and persist challenges/receipts in SimpleLife DEV with owner isolation and revocation.
