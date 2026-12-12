@@ -1,3 +1,4 @@
+import {ExternalMetricIndicator} from './ExternalMetricIndicator.jsx';
 import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../../lib/supabase.js';
 import {uuidv7} from '../../../lib/uuidv7.js';
@@ -159,6 +160,7 @@ function MetricsBody({profile,refreshKey,runAction,busy}){
  {working&&<button type="button" className="button button-secondary" onClick={()=>{clear();setStatus('Conexión cancelada.');}}>Cancelar conexión</button>}
  <label>Vínculo <select disabled={working} value={selected} onChange={e=>{clear();setSelected(e.target.value);}}><option value="">Elegir</option>{links.rows.map(x=><option key={x.id} value={x.id}>{options[x.metric]?.label??x.metric} · {criteria.rows.find(c=>c.id===x.success_criterion_id)?.title??'Sin meta'} · {x.status==='revoked'?'Revocado':'Activo · '+x.unit}</option>)}</select></label>
  {ready&&selectedLink&&<><p>{selectedLink.status==='revoked'?'Revocado':'Vínculo activo, la autorización se verifica en origen para cada lectura.'}</p>
+ <ExternalMetricIndicator key={selected} profile={profile} link={selectedLink} refreshKey={refreshKey} disabled={working||busy} runAction={runAction}/>
  <label>Inicio <input disabled={working} type="date" value={from} onChange={e=>{clear();setFrom(e.target.value);}}/></label><label>Fin <input disabled={working} type="date" value={to} min={from} max={today()} onChange={e=>{clear();setTo(e.target.value);}}/></label>
  <button className="button" type="button" disabled={working||busy||selectedLink.status!=='active'} onClick={e=>connect(e,selectedLink)}>Actualizar lectura en origen</button>
  <button className="button button-secondary" type="button" disabled={working||busy||selectedLink.status!=='active'} onClick={revoke}>Revocar vínculo</button>

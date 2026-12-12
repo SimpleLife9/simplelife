@@ -1,6 +1,6 @@
 # SL-11 — External metrics and connected goals
 
-Status: first implementation candidate; NOT a certified live connector. Base b8846da11c49d398fb31ef13eec648fb771f56d7.
+Status: DEV read-only flows accepted. Integration tracked separately. Base b8846da11c49d398fb31ef13eec648fb771f56d7.
 Authority: Anexo 142 / master specification §3. Sources own their operational data. SimpleLife owns goal links, observations and consent records.
 
 ## Product and UX
@@ -15,7 +15,7 @@ Read-only metadata inspection on 11 December 2026: BattleCruiser and CuevaCoin p
 Source repos: https://github.com/Robvg9/battlecruiser and https://github.com/Robvg9/CuevaCoin.
 
 ## Domain/data/security
-Re-use SL-06 goal/criterion/indicator concepts; don't duplicate operational truth. Source-side projection code is pure and not itself authorization. No untrusted caller may claim verified receipt status. A future source-owned read endpoint must independently validate source identity, explicit scope, purpose, expiration/revocation, currency, complete read and receipt integrity, and bind its result to the authorized SimpleLife profile and criterion. Only minimal scalar evidence and provenance metadata cross the boundary. No broad service credentials or source session tokens in SimpleLife; no private names, debt notes, employee, transaction or product detail in cross-project receipts. Authenticated source requests must remain subject to their own owner/permission rules. No use of Supabase management authorization as end-user consent.
+Re-use SL-06 goal/criterion/indicator concepts; don't duplicate operational truth. Source-side projection code is pure and not itself authorization. No untrusted caller may claim verified receipt status. The source-owned read endpoint must independently validate source identity, explicit scope, purpose, expiration/revocation, currency, complete read and receipt integrity, and bind its result to the authorized SimpleLife profile and criterion. Only minimal scalar evidence and provenance metadata cross the boundary. No broad service credentials or source session tokens in SimpleLife; no private names, debt notes, employee, transaction or product detail in cross-project receipts. Authenticated source requests must remain subject to their own owner/permission rules. No use of Supabase management authorization as end-user consent.
 Persist immutable, idempotent receipts with source revision/period and ownership; reuse existing evidence concepts only after verifying provenance cannot be forged from the normal client. Never turn manual evidence into source-verified evidence by changing a label. Source failure/revocation makes the live state unavailable; previous observations remain historical with clear timestamps. Do not create or alter source PROD tables, grants or Edge Functions without separately approved release.
 Exact minor-unit arithmetic, strict currency and date validation, distinct scope, source, metric and period matching, freshness <= 24 hours (proposed upper bound, not final business rule). The initial domain comparison refuses unverified receipts and estimates; no automatic goal mutation.
 
@@ -27,6 +27,17 @@ Exact minor-unit arithmetic, strict currency and date validation, distinct scope
 5. Release dossier and BUILD_STATUS/ChatBending updated only with observed evidence. Production and write scopes require separate approval.
 Rollback of first increment: revert code commit; no schema, source or runtime configuration changes. Later rollout rollback: disable connector, revoke capabilities, preserve auditable historical receipts.
 
-## DEV evidence · 2026-12-12
+## SL-11 · 2026-12-12 · DEV acceptance of six readings
 
-One CUP inventory receipt and one CUP FORTUNA payable receipt persisted under the accepted preview. Both matched owner, link, unit and period and had consumed challenges before expiry. Keep this historical evidence when configuration expires. New history queries select owner and link before applying the 50-row cap. A failed history request does not disable revocation. Time labels describe observation age, never continued authorization. Period sales, individual jornada and additional currencies require separate live evidence. No permanent deployment authorization inferred from temporary access.
+The owner authorized read-only access in each source. SimpleLife DEV verified and stored six distinct receipts for the same profile. BattleCruiser reported inventory value and estimated sales by period and by closed jornada in CUP. CuevaCoin FORTUNA reported contact payables in CUP, USD and EUR. The checks matched owner, link, unit, scope of the original challenge, period, key identifier, consumption window and quality. Earlier unsuccessful requests produced no duplicate receipts. Estimates cannot complete goals. No commercial values or identifiers are included here.
+
+- Accepted DEV revision 81107d91663e3f1c96f5ae208a611f1023f972a1 in #117. CI 49026973512 and route checks 49026973671 passed. The separate SL-11 branch retains the connector files and excludes the unfinished ARIA work tracked in #115.
+- BattleCruiser #549 b88d5fe9b12a350b8228780802c44061513b9bcb deployed by 49039684071. CuevaCoin #80 4e09eef58223b85eb7bda69d1bc40ed2b44b39c8.
+- Durable transport was explicitly approved for this single profile. Migrations 20261212180256, 20261212180257 and 20261212180258 pin both source keys, destination, mode and active profile. Migration 20261212212052 selected the accepted DEV origin. A new verified deployment requires an atomic origin and binding change. Per-read consent, challenge expiry, owner isolation and revocation still apply.
+- Rollback: disable the destination first, then disable the source connectors. Restore the previously verified client and pin as a pair before reopening. Keep the receipt ledger, revoked links and spent challenges intact. Do not reapply bootstrap SQL to the live databases.
+- Separate branch CI, integration, post-merge regression and final manual validation must be recorded in the PR and [Anexo 142](https://app.notion.com/p/41efeb355ec18137a1a0edb81f229554). No production release of SimpleLife or activation of ARIA is included.
+
+### Asociación opcional con un indicador
+
+Cada vínculo permite elegir un indicador activo del mismo propietario y moneda. Se guarda únicamente la relación en external_metric_indicator. No se crea una observación ni se cambia una meta. El cliente puede retirar su asociación, incluso si revocó la lectura. La clave primaria impide duplicarla. El control de acceso en Supabase deniega vínculos revocados, indicadores retirados y cambios de propietario o divisa.
+En DEV, aplicar dev/sl11/indicator-link.sql después del esquema de vínculos y ejecutar dev/sl11/indicator-link.test.sql con rollback. Para revertir, ocultar el selector y revocar al rol authenticated los permisos sobre la tabla de asociación. Preservar recibos y relaciones.

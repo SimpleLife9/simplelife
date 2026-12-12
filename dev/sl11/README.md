@@ -1,4 +1,16 @@
-# SL-11 DEV source receipt protocol (candidate)
+# SL-11 · DEV source receipt protocol
+
+## SL-11 · 2026-12-12 · DEV acceptance of six readings
+
+The owner authorized read-only access in each source. SimpleLife DEV verified and stored six distinct receipts for the same profile. BattleCruiser reported inventory value and estimated sales by period and by closed jornada in CUP. CuevaCoin FORTUNA reported contact payables in CUP, USD and EUR. The checks matched owner, link, unit, scope of the original challenge, period, key identifier, consumption window and quality. Earlier unsuccessful requests produced no duplicate receipts. Estimates cannot complete goals. No commercial values or identifiers are included here.
+
+- Accepted DEV revision 81107d91663e3f1c96f5ae208a611f1023f972a1 in #117. CI 49026973512 and route checks 49026973671 passed. The separate SL-11 branch retains the connector files and excludes the unfinished ARIA work tracked in #115.
+- BattleCruiser #549 b88d5fe9b12a350b8228780802c44061513b9bcb deployed by 49039684071. CuevaCoin #80 4e09eef58223b85eb7bda69d1bc40ed2b44b39c8.
+- Durable transport was explicitly approved for this single profile. Migrations 20261212180256, 20261212180257 and 20261212180258 pin both source keys, destination, mode and active profile. Migration 20261212212052 selected the accepted DEV origin. A new verified deployment requires an atomic origin and binding change. Per-read consent, challenge expiry, owner isolation and revocation still apply.
+- Rollback: disable the destination first, then disable the source connectors. Restore the previously verified client and pin as a pair before reopening. Keep the receipt ledger, revoked links and spent challenges intact. Do not reapply bootstrap SQL to the live databases.
+- Separate branch CI, integration, post-merge regression and final manual validation must be recorded in the PR and [Anexo 142](https://app.notion.com/p/41efeb355ec18137a1a0edb81f229554). No production release of SimpleLife or activation of ARIA is included.
+
+## Historical design notes (before deployment)
 
 No source deployment or actual account connection yet. Both source databases currently have only LIVE projects available. CuevaCoin's official login and FORTUNA dispatch explicitly restrict origin to its own application. Do not change CORS or send a CuevaCoin password/JWT to SimpleLife as a workaround. BattleCruiser has authenticated report RPCs but no purpose-bound SimpleLife source grant.
 
