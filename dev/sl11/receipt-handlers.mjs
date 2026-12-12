@@ -18,6 +18,12 @@ export function createSourceHandler({source,origin,enabled=false,authenticate,au
   if(!enabled||!allowedRequest(req,origin))return response({error:'unavailable'},403);
   try{
    const u=await user(req,authenticate),b=await body(req);
+   if(exact(b,['action','envelope'])&&b.action==='inspect'){
+    const c=await verifyChallenge(b.envelope,{destinationPublicKey:keys.destinationPublicKey,now:clock()});
+    if(c.source!==source||!await authorize(u,c))return fail();
+    // No operational read or source receipt is generated in this step.
+    return response({verified:true,source:c.source,metric:c.metric,scope:c.scope,unit:c.unit,period:c.period,expiresAt:c.expiresAt,nonce:c.nonce});
+   }
    if(!exact(b,['envelope','approve'])||b.approve!==true)return response({error:'approval_required'},400);
    const receipt=await issueReceipt(b.envelope,{...keys,expectedSource:source,now:clock,authorizeAndRead:async c=>{
     if(!await authorize(u,c)||typeof u.rpc!=='function')return fail();

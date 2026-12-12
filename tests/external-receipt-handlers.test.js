@@ -52,3 +52,13 @@ test('BattleCruiser refuses inventory without independently complete snapshot',a
  const r=await createSourceHandler({...opts,inventorySnapshot:async()=>({ordinary,mixed:[],complete:true})})(post(sourceOrigin,{envelope,approve:true}));
  assert.equal(r.status,200);assert.equal((await r.json()).receipt.valueMinor,'800');assert.equal(reads,0);
 });
+
+test('source inspection verifies the signed challenge without reading financial rows',async()=>{
+ const {d,s,reads}=await setup();
+ const envelope=await (await d(post(destOrigin,{action:'issue',linkId,from:'2026-12-11',to:'2026-12-11'}))).json();
+ const inspected=await s(post(sourceOrigin,{action:'inspect',envelope}));assert.equal(inspected.status,200);
+ const value=await inspected.json();assert.equal(value.verified,true);assert.deepEqual(value.scope,{contactId});assert.equal(reads(),0);
+ const changed={...envelope,challenge:{...envelope.challenge,unit:'USD'}};
+ assert.equal((await s(post(sourceOrigin,{action:'inspect',envelope:changed}))).status,403);assert.equal(reads(),0);
+ const issued=await s(post(sourceOrigin,{envelope,approve:true}));assert.equal(issued.status,200);assert.equal(reads(),1);
+});
