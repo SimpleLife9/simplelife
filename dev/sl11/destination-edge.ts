@@ -12,6 +12,7 @@ Deno.serve(async req=>{
  if(project!==DEV)return new Response(null,{status:403});
  const service=createClient(project,env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false}});
  const config=await service.rpc('sl11_dev_config_v1');
+ // Both fixture and real acceptance are restricted to one explicitly selected DEV user.
  const cfg=config.data,origin=cfg?.origin;
  if(config.error||typeof origin!=='string'||!/^https:\/\/[a-z0-9-]+-simplelife-inbox-p2-preview\.robvg9\.workers\.dev$/.test(origin)||req.headers.get('origin')!==origin||!['fixture','real'].includes(cfg?.mode))return new Response(null,{status:403});
  const cors={'access-control-allow-origin':origin,'access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'authorization,apikey,x-client-info,content-type','vary':'Origin','cache-control':'no-store'};
@@ -24,7 +25,7 @@ Deno.serve(async req=>{
    sourceKeys[name]={keyId:keys[name].keyId,publicKey:await publicKey(keys[name].publicKeyHex)};
   }
   const handler=createDestinationHandler({origin,enabled:true,
-   authenticate:async (r:Request)=>{const auth=r.headers.get('authorization')||'';if(!/^Bearer \S+$/.test(auth))return null;const {data,error}=await service.auth.getUser(auth.slice(7));return error||!data.user||(cfg.mode==='fixture'&&data.user.id!==cfg.fixtureAuthUserId)?null:data.user;},
+   authenticate:async (r:Request)=>{const auth=r.headers.get('authorization')||'';if(!/^Bearer \S+$/.test(auth))return null;const {data,error}=await service.auth.getUser(auth.slice(7));return error||!data.user||typeof cfg.fixtureAuthUserId!=='string'||data.user.id!==cfg.fixtureAuthUserId?null:data.user;},
    serviceRpc:(name:string,args:Record<string,unknown>)=>service.rpc(name,args),
    destinationPrivateKey:await privateKey(env('SL11_DEST_PRIVATE_KEY_PKCS8_HEX')),
    destinationPublicKey:await publicKey(env('SL11_DEST_PUBLIC_KEY_HEX')),sourceKeys
