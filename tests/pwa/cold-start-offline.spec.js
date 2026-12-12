@@ -33,7 +33,7 @@ async function prepareOnlineShell(page) {
   expect(isolation).toEqual({ isolated: true, sharedMemory: true });
 
   const cacheAudit = await page.evaluate(async () => {
-    const cache = await caches.open('simplelife-shell-v13');
+    const cache = await caches.open('simplelife-shell-v14');
     const manifestResponse = await cache.match(
       new URL('/precache-manifest.json', window.location.origin).href,
       { ignoreVary: true },
@@ -289,13 +289,13 @@ test('an already-controlled PWA fetches the newest document instead of a stale H
   }
 });
 
-test('PWA shell v13 replaces v12 cached application and same-origin STT runtime assets', async ({ browser }) => {
+test('PWA shell v14 replaces v13 cached application and same-origin STT runtime assets', async ({ browser }) => {
   const context = await browser.newContext({ serviceWorkers: 'allow' });
   try {
     const page = await context.newPage();
     await page.goto(new URL('/experiments/stt-local/index.html', baseURL).toString(), { waitUntil: 'load' });
     await page.evaluate(async () => {
-      const legacy = await caches.open('simplelife-shell-v12');
+      const legacy = await caches.open('simplelife-shell-v13');
       await legacy.put(
         new URL('/experiments/stt-local/app.js', window.location.origin),
         new Response('/* stale STT lab script from the previous deployment */', {
@@ -340,7 +340,7 @@ test('PWA shell v13 replaces v12 cached application and same-origin STT runtime 
 
     const result = await page.evaluate(async () => {
       const names = await caches.keys();
-      const cache = await caches.open('simplelife-shell-v13');
+      const cache = await caches.open('simplelife-shell-v14');
       const document = await cache.match(
         new URL('/experiments/stt-local/index.html', window.location.origin),
         { ignoreVary: true },
@@ -367,8 +367,8 @@ test('PWA shell v13 replaces v12 cached application and same-origin STT runtime 
       };
     });
 
-    expect(result.names).toContain('simplelife-shell-v13');
-    expect(result.names).not.toContain('simplelife-shell-v12');
+    expect(result.names).toContain('simplelife-shell-v14');
+    expect(result.names).not.toContain('simplelife-shell-v13');
     expect(result.scriptStatus).toBe(200);
     expect(result.runtimeModuleStatus).toBe(200);
     expect(result.workerModuleStatus).toBe(200);
@@ -469,7 +469,7 @@ test('isolated local STT lab reopens from the service-worker cache while offline
     await expect(onlinePage.getByRole('button', { name: 'Descargar y preparar motor' })).toBeEnabled();
 
     const cachedLab = await onlinePage.evaluate(async () => {
-      const cache = await caches.open('simplelife-shell-v13');
+      const cache = await caches.open('simplelife-shell-v14');
       const origin = window.location.origin;
       const documentResponse = await cache.match(new URL('/experiments/stt-local/index.html', origin));
       const scriptResponse = await cache.match(new URL('/experiments/stt-local/app.js', origin));

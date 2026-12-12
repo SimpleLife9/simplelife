@@ -231,3 +231,7 @@ test('timed Inbox Event duration crosses midnight safely and blank time remains 
   });
   assert.throws(() => buildInboxEventTemporal({ date: '2026-02-30', time: '10:00' }), /invalid/);
 });
+
+test('Inbox relative date uses Havana civil day even after UTC midnight',()=>{
+ assert.equal(inferCaptureEventDate('mañana a las diez',{now:new Date('2026-12-12T02:00:00.000Z'),timeZone:'America/Havana'}),'2026-12-12');
+});

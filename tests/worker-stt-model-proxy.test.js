@@ -212,3 +212,10 @@ test('Worker app navigation documents are no-store so existing PWAs can discover
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.match(await response.text(), /SimpleLife current build/);
 });
+
+
+test('only stateless SL11 bridge relaxes opener isolation and is never cached',async()=>{
+ const env={ASSETS:{fetch:async()=>new Response('fixture',{headers:{'cross-origin-opener-policy':'same-origin','cross-origin-embedder-policy':'credentialless','cache-control':'public,max-age=3600'}})}};
+ for(const path of ['/sl11-connect','/sl11-connect.html']){const res=await worker.fetch(new Request(ORIGIN+path,{headers:{'sec-fetch-mode':'navigate'}}),env);assert.equal(res.headers.get('cross-origin-opener-policy'),'same-origin-allow-popups');assert.equal(res.headers.get('cross-origin-embedder-policy'),'unsafe-none');assert.equal(res.headers.get('cache-control'),'no-store');assert.match(res.headers.get('content-security-policy'),/frame-ancestors 'none'/);}
+ for(const path of ['/','/experiments/stt-local/index.html']){const res=await worker.fetch(new Request(ORIGIN+path,{headers:{'sec-fetch-mode':'navigate'}}),env);assert.equal(res.headers.get('cross-origin-opener-policy'),'same-origin');assert.equal(res.headers.get('cross-origin-embedder-policy'),'credentialless');}
+});
