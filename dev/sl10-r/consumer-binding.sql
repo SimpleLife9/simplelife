@@ -2,7 +2,7 @@
 CREATE TABLE private.aria_consumer_binding_v1(
  owner_user_id uuid PRIMARY KEY REFERENCES public.user_profile(id) ON DELETE CASCADE,
  grant_id uuid NOT NULL UNIQUE,subject text NOT NULL UNIQUE CHECK(subject ~ '^[0-9a-f]{64}$'),
- scopes text[] NOT NULL CHECK(cardinality(scopes)>0 AND scopes<@ARRAY['none','tasks','goals','areas','projects','habits']::text[]),
+ scopes text[] NOT NULL CHECK(cardinality(scopes)>0 AND scopes<@ARRAY['none','tasks','goals','areas','projects','habits','agenda']::text[]),
  enabled boolean NOT NULL DEFAULT false,expires_at timestamptz NOT NULL
 );
 ALTER TABLE private.aria_consumer_binding_v1 ENABLE ROW LEVEL SECURITY;
@@ -18,6 +18,7 @@ BEGIN
  WHEN 'goals' THEN SELECT count(*) INTO total FROM (SELECT 1 FROM public.goal WHERE owner_user_id=b.owner_user_id AND deleted_at IS NULL AND archived_at IS NULL AND status='active' LIMIT 101) s;
  WHEN 'areas' THEN SELECT count(*) INTO total FROM (SELECT 1 FROM public.life_area WHERE owner_user_id=b.owner_user_id AND deleted_at IS NULL AND archived_at IS NULL LIMIT 101) s;
  WHEN 'projects' THEN SELECT count(*) INTO total FROM (SELECT 1 FROM public.project WHERE owner_user_id=b.owner_user_id AND deleted_at IS NULL AND archived_at IS NULL LIMIT 101) s;
+ WHEN 'agenda' THEN SELECT count(*) INTO total FROM (SELECT 1 FROM public.calendar_event WHERE owner_user_id=b.owner_user_id AND deleted_at IS NULL AND archived_at IS NULL AND event_status='confirmed' LIMIT 101) s;
  WHEN 'habits' THEN SELECT count(*) INTO total FROM (SELECT 1 FROM public.habit WHERE owner_user_id=b.owner_user_id AND status='active' LIMIT 101) s;
  ELSE RAISE EXCEPTION 'scope_unavailable' USING ERRCODE='42501'; END CASE;
  IF p_scope<>'none' THEN context=jsonb_build_object('scope',p_scope,'count',least(total,100),'truncated',total>100);END IF;

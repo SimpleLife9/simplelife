@@ -66,3 +66,15 @@ test('owner-scoped stored receipt compares exact target and never promotes estim
  assert.equal(assessStoredMetricReceipt(receipt,link,criterion,{...cfg,now:'2026-12-13T22:00:00Z'}),'historical');
  assert.equal(assessStoredMetricReceipt(receipt,link,{...criterion,target_value:'0.001'},cfg),'unavailable');
 });
+
+test('FORTUNA keeps authorized zero, absent rows, currency mismatch and failed reads distinct',()=>{
+ for(const unit of ['CUP','USD','EUR']){
+  const args={...debtArgs,unit};
+  const result=payableByContact(debt.map(row=>({...row,currency:unit})),args);
+  assert.equal(result.unit,unit);
+  assert.equal(result.valueMinor,'100000500');
+  assert.equal(payableByContact([],args).valueMinor,'0');
+  for(const unavailable of [undefined,null,{error:true}])assert.throws(()=>payableByContact(unavailable,args));
+  assert.throws(()=>payableByContact([{...debt[0],currency:unit==='EUR'?'USD':'EUR'}],args));
+ }
+});

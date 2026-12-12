@@ -27,7 +27,7 @@ export function canonicalSimpleLifeRequest(p,now){
 
 const SL_DEV='https://iybnjrnysiikbtokyshg.supabase.co';
 const ARIA_ENDPOINT='https://kooelfiycieuarlgjonz.supabase.co/functions/v1/aria-app-api-v3/integrations/simplelife/conversation';
-const allowedScopes=new Set(['none','tasks','goals','areas','projects','habits']);
+const allowedScopes=new Set(['none','tasks','goals','areas','projects','habits','agenda']);
 const reply=(data,status)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json','cache-control':'no-store'}});
 const toHex=a=>Array.from(new Uint8Array(a),b=>b.toString(16).padStart(2,'0')).join('');
 export function createAriaClient({enabled=false,projectUrl,origin,authenticate,prepare,privateKey,fetchImpl=fetch,clock=()=>new Date().toISOString(),requestId=()=>crypto.randomUUID()}){
@@ -49,7 +49,10 @@ export function createAriaClient({enabled=false,projectUrl,origin,authenticate,p
    const response=await fetchImpl(ARIA_ENDPOINT,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({request:p,signature}),redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(35000)});
    if(!response.ok)return reply({error:'aria_unavailable'},503);
    const result=await response.json();
-   if(result?.ok!==true||result.requestId!==id||result.source!=='aria'||result.mode!=='conversation_only'||result.provider!=='openrouter'||typeof result.model!=='string'||!result.model.endsWith(':free')||typeof result.text!=='string'||!result.text.trim()||result.text.length>8000)return reply({error:'invalid_aria_response'},502);
+   if(result?.ok!==true||result.requestId!==id||result.source!=='aria'||result.mode!=='conversation_only'||result.provider!=='openrouter'||typeof result.model!=='string'||result.model!=='meta/muse-ember-1.1:free'||typeof result.text!=='string'||!result.text.trim()||result.text.length>8000)return reply({error:'invalid_aria_response'},502);
+   // Re-check local consent after inference, including revocation during a request.
+   const current=await prepare(u.id,b.scope);
+   if(current?.grantId!==grant.grantId||current.subject!==grant.subject)return error();
    return reply({ok:true,text:result.text,requestId:id,provider:result.provider,model:result.model,mode:result.mode},200);
   }catch{return reply({error:'integration_request_rejected'},403)}
  };

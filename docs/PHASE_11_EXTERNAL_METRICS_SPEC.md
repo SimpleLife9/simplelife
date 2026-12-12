@@ -26,3 +26,7 @@ Exact minor-unit arithmetic, strict currency and date validation, distinct scope
 4. UI end-to-end, error/revocation/stale state, mobile/desktop manual flow, regression, exact candidate Preview, merge and post-merge CI. No fake fixtures reported as real.
 5. Release dossier and BUILD_STATUS/ChatBending updated only with observed evidence. Production and write scopes require separate approval.
 Rollback of first increment: revert code commit; no schema, source or runtime configuration changes. Later rollout rollback: disable connector, revoke capabilities, preserve auditable historical receipts.
+
+## DEV evidence · 2026-12-12
+
+One CUP inventory receipt and one CUP FORTUNA payable receipt persisted under the accepted preview. Both matched owner, link, unit and period and had consumed challenges before expiry. Keep this historical evidence when configuration expires. New history queries select owner and link before applying the 50-row cap. A failed history request does not disable revocation. Time labels describe observation age, never continued authorization. Period sales, individual jornada and additional currencies require separate live evidence. No permanent deployment authorization inferred from temporary access.

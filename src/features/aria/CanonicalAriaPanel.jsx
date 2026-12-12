@@ -1,31 +1,35 @@
 import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../lib/supabase.js';
-const labels={tasks:'Tareas pendientes',goals:'Metas activas',areas:'Áreas',projects:'Proyectos',habits:'Hábitos activos'};
+const labels={tasks:'Tareas pendientes',goals:'Metas activas',areas:'Áreas',projects:'Proyectos',habits:'Hábitos activos',agenda:'Eventos confirmados de la agenda (sin expandir recurrencias)'};
 export function CanonicalAriaPanel({profile,scope}){
  if(import.meta.env.VITE_SUPABASE_URL!=='https://iybnjrnysiikbtokyshg.supabase.co'||profile.offlineOnly)return null;
- return <Conversation key={profile.id+':'+(scope||'none')} scope={scope}/>;
+ return <Conversation key={profile.id+':'+(scope||'none')}/>;
 }
-function Conversation({scope}){
- const [question,setQuestion]=useState(''),[shareCount,setShareCount]=useState(false),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[answer,setAnswer]=useState(null),[error,setError]=useState('');
+function Conversation(){
+ const [question,setQuestion]=useState(''),[context,setContext]=useState('none'),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[answer,setAnswer]=useState(null),[error,setError]=useState('');
  const generation=useRef(0),inFlight=useRef(false);
  useEffect(()=>()=>{generation.current++;},[]);
  async function submit(e){e.preventDefault();if(inFlight.current||!consent||!question.trim()||!navigator.onLine)return;
   const id=++generation.current;inFlight.current=true;setBusy(true);setAnswer(null);setError('');setConsent(false);
-  try{const result=await supabase.functions.invoke('sl10r-aria-conversation',{body:{message:question,scope:shareCount&&labels[scope]?scope:'none',consent:true}});
+  try{const result=await supabase.functions.invoke('sl10r-aria-conversation',{body:{message:question,scope:context,consent:true}});
    if(generation.current!==id)return;
-   const x=result.data;if(result.error||x?.ok!==true||x.mode!=='conversation_only'||x.provider!=='openrouter'||typeof x.model!=='string'||!x.model.endsWith(':free')||typeof x.text!=='string'||!x.text.trim())throw Error('not_confirmed');
+   const x=result.data;if(result.error||x?.ok!==true||x.mode!=='conversation_only'||x.provider!=='openrouter'||typeof x.model!=='string'||x.model!=='meta/muse-ember-1.1:free'||typeof x.text!=='string'||!x.text.trim())throw Error('not_confirmed');
    setAnswer(x);
   }catch{if(generation.current===id)setError('ARIA no confirmó una respuesta. No se ejecutaron herramientas ni misiones.');}
   finally{if(generation.current===id){inFlight.current=false;setBusy(false);}}
  }
- async function revoke(){generation.current++;inFlight.current=false;setBusy(false);setAnswer(null);setQuestion('');setConsent(false);setShareCount(false);
+ async function revoke(){generation.current++;inFlight.current=false;setBusy(false);setAnswer(null);setQuestion('');setConsent(false);setContext('none');
   try{const x=await supabase.rpc('sl10r_revoke_aria_binding');if(x.error)throw Error('unconfirmed');setError('Vínculo local retirado o ya inactivo. La revocación en ARIA requiere confirmación independiente; solicitudes ya firmadas caducan en 60 segundos.');}
   catch{setError('No se confirmó la revocación.');}
  }
- return <section aria-label="Conversación con ARIA DEV"><h3>Conversar con ARIA (DEV)</h3><p>Utiliza el motor existente de ARIA. Esta prueba es solo conversación; no ejecuta herramientas ni acciones. El proveedor gratuito autorizado recibe el texto de la pregunta y, si lo eliges, el total del contexto. No introduzcas información confidencial.</p>
- <form onSubmit={submit}><label>Pregunta <textarea required maxLength={2000} value={question} onChange={e=>{setQuestion(e.target.value);setConsent(false);setAnswer(null);}}/></label>
- {labels[scope]&&<label><input type="checkbox" checked={shareCount} onChange={e=>{setShareCount(e.target.checked);setConsent(false);}}/> Compartir solo el total de {labels[scope]}</label>}
- <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Autorizo enviar esta pregunta y el contexto seleccionado al modelo gratuito de ARIA.</label>
+ return <section aria-label="Conversación con ARIA DEV"><h3>Conversar con ARIA (DEV)</h3><p>Utiliza el motor existente de ARIA. Esta prueba es solo conversación; no ejecuta herramientas ni acciones. La ruta candidata de OpenRouter (Meta Muse Ember 1.1 en Google Vertex) solo podrá recibir el texto de la pregunta y, si lo eliges, el total del contexto. No introduzcas información confidencial.</p>
+ <form onSubmit={submit}><label>Pregunta <textarea disabled={busy} required maxLength={2000} value={question} onChange={e=>{setQuestion(e.target.value);setConsent(false);setAnswer(null);}}/></label>
+ <label>Compartir un recuento (hasta 100)
+ <select disabled={busy} value={context} onChange={e=>{setContext(e.target.value);setConsent(false);setAnswer(null);}}>
+ <option value="none">Sin datos de SimpleLife</option>
+ {Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+ </select></label>
+ <label><input type="checkbox" disabled={busy} checked={consent} onChange={e=>setConsent(e.target.checked)}/> Autorizo enviar esta pregunta y el contexto seleccionado al modelo gratuito de ARIA.</label>
  <button type="submit" className="button" disabled={busy||!consent||!question.trim()}>Consultar ARIA</button></form>
  <button type="button" className="button button-secondary" onClick={revoke}>Retirar vínculo local</button>
  {busy&&<p role="status">Consultando ARIA…</p>}{error&&<p role="status">{error}</p>}
