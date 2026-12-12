@@ -11,13 +11,20 @@ INSERT INTO public.life_area(id,owner_user_id,created_by_user_id,title) VALUES('
 INSERT INTO public.goal(id,owner_user_id,created_by_user_id,life_area_id,title) VALUES('019a0000-0000-7000-8000-000000000113','019a0000-0000-7000-8000-000000000111','019a0000-0000-7000-8000-000000000111','019a0000-0000-7000-8000-000000000116','SL11 fixture');
 INSERT INTO public.success_criterion(id,owner_user_id,title,goal_id,description,comparison,target_value,unit) VALUES('019a0000-0000-7000-8000-000000000114','019a0000-0000-7000-8000-000000000111','Debt','019a0000-0000-7000-8000-000000000113','Fixture','lte',0,'CUP');
 INSERT INTO public.external_metric_link(id,owner_user_id,success_criterion_id,source,metric,source_scope,unit) VALUES('019a0000-0000-7000-8000-000000000115','019a0000-0000-7000-8000-000000000111','019a0000-0000-7000-8000-000000000114','cuevacoin','payable_contact_total','{"contactId":"bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb"}','CUP');
-DO $$ BEGIN
+INSERT INTO public.external_metric_link(id,owner_user_id,success_criterion_id,source,metric,source_scope,unit) VALUES('019a0000-0000-7000-8000-000000000118','019a0000-0000-7000-8000-000000000111',NULL,'battlecruiser','inventory_value','{"warehouseId":"bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb"}','CUP');
+DO $ BEGIN
  IF has_function_privilege('authenticated','public.sl11_issue_metric_challenge(uuid,uuid,date,date)','EXECUTE') OR has_function_privilege('authenticated','public.sl11_redeem_verified_metric(uuid,uuid,jsonb,text)','EXECUTE') OR has_table_privilege('authenticated','public.external_metric_receipt','INSERT') OR has_function_privilege('anon','public.sl11_redeem_verified_metric(uuid,uuid,jsonb,text)','EXECUTE') THEN RAISE EXCEPTION 'unexpected public authority';END IF;
  BEGIN INSERT INTO public.external_metric_link(id,owner_user_id,success_criterion_id,source,metric,source_scope,unit) VALUES('019a0000-0000-7000-8000-000000000117','019a0000-0000-7000-8000-000000000111','019a0000-0000-7000-8000-000000000114','cuevacoin','payable_contact_total','{"contactId":"bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb"}','USD');RAISE EXCEPTION 'unit mismatch accepted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $$;
 RESET ROLE;
 SET LOCAL ROLE service_role;
 DO $test$ DECLARE c jsonb; p jsonb; rid uuid; BEGIN
+ BEGIN PERFORM public.sl11_issue_metric_challenge('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb12','019a0000-0000-7000-8000-000000000118',CURRENT_DATE,CURRENT_DATE);RAISE EXCEPTION 'standalone cross-owner accepted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ c=public.sl11_issue_metric_challenge('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0111','019a0000-0000-7000-8000-000000000118',CURRENT_DATE,CURRENT_DATE);
+ p=c||jsonb_build_object('observedAt',c->>'issuedAt','valueMinor','1234','minorUnitScale',2,'quality','source_reported','receiptId','cccccccc-cccc-4ccc-8ccc-cccccccccccc','keyId','fixture');
+ rid=public.sl11_redeem_verified_metric('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0111','019a0000-0000-7000-8000-000000000118',p,repeat('3',64));
+ IF rid IS NULL THEN RAISE EXCEPTION 'standalone receipt missing';END IF;
+ BEGIN PERFORM public.sl11_redeem_verified_metric('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0111','019a0000-0000-7000-8000-000000000118',p,repeat('3',64));RAISE EXCEPTION 'standalone replay accepted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN PERFORM public.sl11_issue_metric_challenge('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb12','019a0000-0000-7000-8000-000000000115',CURRENT_DATE,CURRENT_DATE); RAISE EXCEPTION 'cross owner issue accepted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  c=public.sl11_issue_metric_challenge('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0111','019a0000-0000-7000-8000-000000000115',CURRENT_DATE,CURRENT_DATE);
  p=c||jsonb_build_object('observedAt',c->>'issuedAt','valueMinor','0','minorUnitScale',2,'quality','source_reported','receiptId','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','keyId','fixture');

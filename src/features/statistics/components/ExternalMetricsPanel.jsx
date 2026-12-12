@@ -25,7 +25,7 @@ function MetricsBody({profile,refreshKey,runAction,busy}){
  const [online,setOnline]=useState(()=>navigator.onLine);
  useEffect(()=>{const change=()=>setOnline(navigator.onLine);window.addEventListener('online',change);window.addEventListener('offline',change);return()=>{window.removeEventListener('online',change);window.removeEventListener('offline',change);generation.current++;stopFlow();};},[]);
  useEffect(()=>{let alive=true;setReceipts([]);setReceiptError(false);setReceiptReady(false);if(!online||profile.offlineOnly)return;supabase.from('external_metric_receipt').select(receiptFields).eq('owner_user_id',profile.id).order('received_at',{ascending:false}).order('id',{ascending:false}).limit(50).then(({data,error})=>{if(!alive)return;setReceiptError(Boolean(error));setReceipts(error?[]:data??[]);setReceiptReady(!error);},()=>{if(alive)setReceiptError(true);});return()=>{alive=false;};},[profile.id,profile.offlineOnly,online,refreshKey]);
- const ready=online&&!profile.offlineOnly&&!links.loading&&!criteria.loading&&!links.localError&&!criteria.localError&&receiptReady&&!receiptError;
+ const ready=online&&!profile.offlineOnly&&!links.loading&&!links.localError&&receiptReady&&!receiptError;
  const selectedLink=links.rows.find(x=>x.id===selected);
  const selectedCriterion=criteria.rows.find(x=>x.id===selectedLink?.success_criterion_id);
  const currentReceipt=receipts.find(r=>r.link_id===selected&&r.period_start===from&&r.period_end===to);
@@ -37,9 +37,10 @@ function MetricsBody({profile,refreshKey,runAction,busy}){
  function clear(){generation.current++;stopFlow();setWorking(false);setStatus('');}
  function connect(ev,existing=null){
   ev.preventDefault();if(!ready||busy||working||flow.current)return;
-  const chosen=criteria.rows.find(x=>x.id===(existing?.success_criterion_id||form.criterion)&&x.status==='active'&&x.unit===(existing?.unit||form.unit)&&['gte','lte'].includes(x.comparison));
+  const criterionId=existing?existing.success_criterion_id:(form.criterion||null);
+  const chosen=criteria.rows.find(x=>x.id===criterionId&&x.status==='active'&&x.unit===(existing?.unit||form.unit)&&['gte','lte'].includes(x.comparison));
   const metric=existing?.metric||form.metric,o=options[metric],unit=existing?.unit||form.unit;
-  if(!o||!chosen||existing&&existing.status!=='active'){setStatus('Selecciona un criterio activo con la misma moneda.');return}
+  if(!o||criterionId&&!chosen||existing&&existing.status!=='active'){setStatus('El criterio elegido no está disponible. Puedes conectar sin criterio.');return}
   let req,channel,peer;try{req={flow:crypto.randomUUID(),destination:location.origin,source:o.source,metric,unit};channel=new BroadcastChannel(channelName(req));peer=window.open(bridgeUrl(req),'_blank','popup,width=560,height=740');}catch{}
   if(!peer||!channel){channel?.close();setStatus('Permite abrir la ventana de autorización y vuelve a pulsar Conectar.');return}
   const f={req,channel,stage:'selection',bridgeReady:false,linkId:null,challenge:null,selection:null,handler:null,timer:null};
@@ -57,9 +58,9 @@ function MetricsBody({profile,refreshKey,runAction,busy}){
     const s=e.data.payload;f.stage='issuing';
     try{
      if(!validSelection(req,s)||s.to>today()||existing&&!sameScope(existing.source_scope,s.scope))throw Error('invalid_scope');
-     const previous=existing||links.rows.find(l=>l.status==='active'&&l.success_criterion_id===chosen.id&&l.source===req.source&&l.metric===metric&&l.unit===unit&&sameScope(l.source_scope,s.scope));
+     const previous=existing||links.rows.find(l=>l.status==='active'&&(l.success_criterion_id??null)===criterionId&&l.source===req.source&&l.metric===metric&&l.unit===unit&&sameScope(l.source_scope,s.scope));
      let id=previous?.id;
-     if(!id){id=uuidv7();const inserted=await supabase.from('external_metric_link').insert({id,owner_user_id:profile.id,success_criterion_id:chosen.id,source:req.source,metric,source_scope:s.scope,unit}).select('id');if(inserted.error||inserted.data?.length!==1||inserted.data[0].id!==id)throw Error('link_unavailable');}
+     if(!id){id=uuidv7();const inserted=await supabase.from('external_metric_link').insert({id,owner_user_id:profile.id,success_criterion_id:criterionId,source:req.source,metric,source_scope:s.scope,unit}).select('id');if(inserted.error||inserted.data?.length!==1||inserted.data[0].id!==id)throw Error('link_unavailable');}
      if(!active())return;f.linkId=id;f.selection=s;setSelected(id);setFrom(s.from);setTo(s.to);
      const issued=await supabase.functions.invoke('sl11-external-metrics',{body:{action:'issue',linkId:id,from:s.from,to:s.to}});
      if(!active())return;
@@ -85,19 +86,19 @@ function MetricsBody({profile,refreshKey,runAction,busy}){
  async function revoke(){if(!ready||!selectedLink||working||busy||selectedLink.status!=='active')return;clear();
   await runAction(async()=>{const x=await supabase.from('external_metric_link').update({status:'revoked'}).eq('id',selected).eq('owner_user_id',profile.id).select('status');if(x.error||x.data?.length!==1||x.data[0].status!=='revoked')throw Error('Revocación no confirmada.');},'Vínculo revocado. Los recibos anteriores son históricos.');
  }
- return <section className="today-insight-card" aria-label="Métricas externas"><h2>Métricas externas (DEV)</h2><p>Elige un criterio y conecta la aplicación de origen. Selecciona allí el recurso y pulsa Autorizar lectura. SimpleLife verifica la respuesta automáticamente; no se completan metas automáticamente.</p>
+ return <section className="today-insight-card" aria-label="Métricas externas"><h2>Métricas externas (DEV)</h2><p>Conecta la aplicación de origen y autoriza la lectura del recurso que elijas. No necesitas crear metas ni criterios. SimpleLife verifica la respuesta automáticamente.</p>
  {!ready&&<p role="status">Lecturas externas no disponibles. Comprueba conexión y configuración de DEV.</p>}
  <form onSubmit={connect}><fieldset disabled={working||busy}><label>Métrica <select value={form.metric} onChange={e=>setForm(x=>({...x,metric:e.target.value,unit:e.target.value==='payable_contact_total'?x.unit:'CUP',criterion:''}))}>{Object.entries(options).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}</select></label>
  <label>Moneda <select value={form.unit} onChange={e=>setForm(x=>({...x,unit:e.target.value,criterion:''}))}>{(form.metric==='payable_contact_total'?['CUP','USD','EUR']:['CUP']).map(u=><option key={u}>{u}</option>)}</select></label>
- <label>Criterio de meta <select required value={form.criterion} onChange={e=>change('criterion',e.target.value)}><option value="">Elegir</option>{criteria.rows.filter(x=>x.status==='active'&&x.unit===form.unit&&['gte','lte'].includes(x.comparison)).map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
- <button type="submit" className="button" disabled={!ready||!form.criterion||busy||working}>Conectar {form.metric==='payable_contact_total'?'CuevaCoin':'BattleCruiser'}</button></fieldset></form>
+ <details><summary>Asociar a una meta (opcional)</summary><label>Criterio de meta <select value={form.criterion} onChange={e=>change('criterion',e.target.value)}><option value="">Sin criterio de meta</option>{criteria.rows.filter(x=>x.status==='active'&&x.unit===form.unit&&['gte','lte'].includes(x.comparison)).map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label></details>
+ <button type="submit" className="button" disabled={!ready||busy||working}>Conectar {form.metric==='payable_contact_total'?'CuevaCoin':'BattleCruiser'}</button></fieldset></form>
  {working&&<button type="button" className="button button-secondary" onClick={()=>{clear();setStatus('Conexión cancelada.');}}>Cancelar conexión</button>}
- <label>Vínculo <select disabled={working} value={selected} onChange={e=>{clear();setSelected(e.target.value);}}><option value="">Elegir</option>{links.rows.map(x=><option key={x.id} value={x.id}>{options[x.metric]?.label??x.metric} · {criteria.rows.find(c=>c.id===x.success_criterion_id)?.title??'Criterio'} · {x.status==='revoked'?'Revocado':'Pendiente de lectura'}</option>)}</select></label>
+ <label>Vínculo <select disabled={working} value={selected} onChange={e=>{clear();setSelected(e.target.value);}}><option value="">Elegir</option>{links.rows.map(x=><option key={x.id} value={x.id}>{options[x.metric]?.label??x.metric} · {criteria.rows.find(c=>c.id===x.success_criterion_id)?.title??'Sin meta'} · {x.status==='revoked'?'Revocado':'Pendiente de lectura'}</option>)}</select></label>
  {ready&&selectedLink&&<><p>{selectedLink.status==='revoked'?'Revocado':'Vínculo activo, la autorización se verifica en origen para cada lectura.'}</p>
  <label>Inicio <input disabled={working} type="date" value={from} onChange={e=>{clear();setFrom(e.target.value);}}/></label><label>Fin <input disabled={working} type="date" value={to} min={from} max={today()} onChange={e=>{clear();setTo(e.target.value);}}/></label>
  <button className="button" type="button" disabled={working||busy||selectedLink.status!=='active'} onClick={e=>connect(e,selectedLink)}>Actualizar lectura en origen</button>
  <button className="button button-secondary" type="button" disabled={working||busy||selectedLink.status!=='active'} onClick={revoke}>Revocar vínculo</button>
- <p role="status">{assessmentLabel}</p><h3>Recibos recientes (hasta 50 en la cuenta)</h3>{receipts.filter(r=>r.link_id===selected).length?receipts.filter(r=>r.link_id===selected).map(r=><p key={r.id}>{formatAmount(r.value_minor,r.unit)} · {r.period_start} – {r.period_end} · {r.quality==='source_reported_estimate'?'Estimación de origen':'Informado por fuente'} · {r.observed_at} · Histórico; no certifica por sí solo vigencia ni meta cumplida.</p>):<p>Sin recibos confirmados.</p>}</>}
+ <p role="status">{selectedLink.success_criterion_id?assessmentLabel:'Lectura independiente, sin criterio de meta.'}</p><h3>Recibos recientes (hasta 50 en la cuenta)</h3>{receipts.filter(r=>r.link_id===selected).length?receipts.filter(r=>r.link_id===selected).map(r=><p key={r.id}>{formatAmount(r.value_minor,r.unit)} · {r.period_start} – {r.period_end} · {r.quality==='source_reported_estimate'?'Estimación de origen':'Informado por fuente'} · {r.observed_at} · Histórico; no certifica por sí solo vigencia ni meta cumplida.</p>):<p>Sin recibos confirmados.</p>}</>}
  {status&&<p role="status">{status}</p>}
  </section>;
 }

@@ -2,7 +2,7 @@
 CREATE TABLE public.external_metric_link(
  id uuid PRIMARY KEY CHECK((get_byte(uuid_send(id),6)>>4)=7 AND (get_byte(uuid_send(id),8)&192)=128),
  owner_user_id uuid NOT NULL REFERENCES public.user_profile(id) ON DELETE CASCADE,
- success_criterion_id uuid NOT NULL,
+ success_criterion_id uuid,
  source text NOT NULL,
  metric text NOT NULL,
  source_scope jsonb NOT NULL,
@@ -31,7 +31,7 @@ CREATE POLICY external_metric_link_revoke ON public.external_metric_link FOR UPD
 CREATE FUNCTION private.sl11_guard_link() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
  IF TG_OP='INSERT' THEN
-  IF NOT EXISTS(SELECT 1 FROM public.success_criterion c WHERE c.id=NEW.success_criterion_id AND c.owner_user_id=NEW.owner_user_id AND c.status='active' AND c.comparison IN('gte','lte') AND c.unit=NEW.unit AND (c.valid_until IS NULL OR c.valid_until>=CURRENT_DATE)) THEN
+  IF NEW.success_criterion_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.success_criterion c WHERE c.id=NEW.success_criterion_id AND c.owner_user_id=NEW.owner_user_id AND c.status='active' AND c.comparison IN('gte','lte') AND c.unit=NEW.unit AND (c.valid_until IS NULL OR c.valid_until>=CURRENT_DATE)) THEN
    RAISE EXCEPTION 'criterion_unavailable' USING ERRCODE='42501';
   END IF;
  ELSE
@@ -92,8 +92,11 @@ CREATE POLICY external_metric_receipt_read ON public.external_metric_receipt FOR
 CREATE FUNCTION public.sl11_issue_metric_challenge(p_auth_user_id uuid,p_link_id uuid,p_from date,p_to date) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE l public.external_metric_link%ROWTYPE; n text; b text; t timestamptz;
 BEGIN
- SELECT x.* INTO l FROM public.external_metric_link x JOIN public.user_profile u ON u.id=x.owner_user_id JOIN public.success_criterion c ON c.id=x.success_criterion_id AND c.owner_user_id=x.owner_user_id
- WHERE x.id=p_link_id AND u.auth_user_id=p_auth_user_id AND u.account_status='active' AND x.status='active' AND c.status='active' AND c.unit=x.unit AND (c.valid_until IS NULL OR c.valid_until>=CURRENT_DATE) FOR UPDATE OF x,c,u;
+ SELECT x.* INTO l FROM public.external_metric_link x JOIN public.user_profile u ON u.id=x.owner_user_id
+ WHERE x.id=p_link_id AND u.auth_user_id=p_auth_user_id AND u.account_status='active' AND x.status='active' FOR UPDATE OF x,u;
+ IF FOUND AND l.success_criterion_id IS NOT NULL THEN
+  PERFORM 1 FROM public.success_criterion c WHERE c.id=l.success_criterion_id AND c.owner_user_id=l.owner_user_id AND c.status='active' AND c.unit=l.unit AND (c.valid_until IS NULL OR c.valid_until>=CURRENT_DATE) FOR UPDATE;
+ END IF;
  IF NOT FOUND OR p_from IS NULL OR p_to IS NULL OR p_to<p_from OR p_to-p_from>366 OR p_to>CURRENT_DATE THEN RAISE EXCEPTION 'link_unavailable' USING ERRCODE='42501';END IF;
  t=date_trunc('milliseconds',clock_timestamp());n=encode(extensions.gen_random_bytes(32),'hex');b=encode(extensions.gen_random_bytes(32),'hex');
  INSERT INTO private.external_metric_challenge(nonce,binding,owner_user_id,link_id,period_start,period_end,issued_at,expires_at) VALUES(n,b,l.owner_user_id,l.id,p_from,p_to,t,t+interval '5 minutes');
@@ -104,8 +107,11 @@ GRANT EXECUTE ON FUNCTION public.sl11_issue_metric_challenge(uuid,uuid,date,date
 CREATE FUNCTION public.sl11_redeem_verified_metric(p_auth_user_id uuid,p_link_id uuid,p_receipt jsonb,p_digest text) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE l public.external_metric_link%ROWTYPE;c private.external_metric_challenge%ROWTYPE; rid uuid; obs timestamptz; t timestamptz;
 BEGIN
- SELECT x.* INTO l FROM public.external_metric_link x JOIN public.user_profile u ON u.id=x.owner_user_id JOIN public.success_criterion k ON k.id=x.success_criterion_id AND k.owner_user_id=x.owner_user_id
- WHERE x.id=p_link_id AND u.auth_user_id=p_auth_user_id AND u.account_status='active' AND x.status='active' AND k.status='active' AND k.unit=x.unit AND (k.valid_until IS NULL OR k.valid_until>=CURRENT_DATE) FOR UPDATE OF x,k,u;
+ SELECT x.* INTO l FROM public.external_metric_link x JOIN public.user_profile u ON u.id=x.owner_user_id
+ WHERE x.id=p_link_id AND u.auth_user_id=p_auth_user_id AND u.account_status='active' AND x.status='active' FOR UPDATE OF x,u;
+ IF FOUND AND l.success_criterion_id IS NOT NULL THEN
+  PERFORM 1 FROM public.success_criterion k WHERE k.id=l.success_criterion_id AND k.owner_user_id=l.owner_user_id AND k.status='active' AND k.unit=l.unit AND (k.valid_until IS NULL OR k.valid_until>=CURRENT_DATE) FOR UPDATE;
+ END IF;
  IF NOT FOUND THEN RAISE EXCEPTION 'link_unavailable' USING ERRCODE='42501';END IF;
  SELECT * INTO c FROM private.external_metric_challenge WHERE nonce=p_receipt->>'nonce' AND binding=p_receipt->>'binding' AND link_id=l.id AND owner_user_id=l.owner_user_id FOR UPDATE;
  t=clock_timestamp();
