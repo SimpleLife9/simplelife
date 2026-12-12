@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {closedSales,inventoryValue,payableByContact,compareConnectedMetric} from '../src/features/integrations/domain/externalMetrics.js';
+import {closedSales,inventoryValue,payableByContact,compareConnectedMetric,assessStoredMetricReceipt} from '../src/features/integrations/domain/externalMetrics.js';
 const warehouseId='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',contactId='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',p='cccccccc-cccc-4ccc-cccc-cccccccccccc',v='dddddddd-dddd-4ddd-dddd-dddddddddddd',other='eeeeeeee-eeee-4eee-eeee-eeeeeeeeeeee';
 const observedAt='2026-12-11T22:00:00Z';
 const salesArgs={warehouseId,from:'2026-12-10',to:'2026-12-11',observedAt,sourceCurrency:'CUP'};
@@ -48,4 +48,21 @@ test('canonical mixed inventory permits one explicitly undistributed parent open
  assert.equal(inventoryValue(ordinary,[family],inventoryArgs).valueMinor,'1300');
  assert.throws(()=>inventoryValue(ordinary,[{...family,variantes:[...family.variantes,family.variantes.at(-1)]}],inventoryArgs));
  assert.throws(()=>inventoryValue(ordinary,[{...family,variantes:[{producto_id:null,nombre:'Unknown'}]}],inventoryArgs));
+});
+
+test('owner-scoped stored receipt compares exact target and never promotes estimates, stale or revoked evidence',()=>{
+ const ownerId=p,from='2026-12-11',to=from,now='2026-12-11T22:01:00Z';
+ const link={id:v,owner_user_id:ownerId,success_criterion_id:other,source:'cuevacoin',metric:'payable_contact_total',source_scope:{contactId},unit:'CUP',status:'active'};
+ const criterion={id:other,owner_user_id:ownerId,status:'active',unit:'CUP',comparison:'lte',target_value:'0.00',valid_until:null};
+ const receipt={id:warehouseId,owner_user_id:ownerId,link_id:v,unit:'CUP',period_start:from,period_end:to,observed_at:observedAt,received_at:'2026-12-11T22:00:01Z',value_minor:'0',quality:'source_reported'};
+ const cfg={ownerId,from,to,now,sourceReceiptVerified:true};
+ assert.equal(assessStoredMetricReceipt(receipt,link,criterion,cfg),'threshold_met');
+ assert.equal(assessStoredMetricReceipt({...receipt,value_minor:'1'},link,criterion,cfg),'threshold_not_met');
+ assert.equal(assessStoredMetricReceipt({...receipt,quality:'source_reported_estimate'},link,criterion,cfg),'estimate');
+ assert.equal(assessStoredMetricReceipt(receipt,{...link,status:'revoked'},criterion,cfg),'unavailable');
+ assert.equal(assessStoredMetricReceipt(receipt,link,criterion,{...cfg,sourceReceiptVerified:false}),'unavailable');
+ assert.equal(assessStoredMetricReceipt({...receipt,owner_user_id:contactId},link,criterion,cfg),'unavailable');
+ assert.equal(assessStoredMetricReceipt(receipt,link,criterion,{...cfg,from:'2026-12-10'}),'different_period');
+ assert.equal(assessStoredMetricReceipt(receipt,link,criterion,{...cfg,now:'2026-12-13T22:00:00Z'}),'historical');
+ assert.equal(assessStoredMetricReceipt(receipt,link,{...criterion,target_value:'0.001'},cfg),'unavailable');
 });

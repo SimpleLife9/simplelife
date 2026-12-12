@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../../lib/supabase.js';
 import {uuidv7} from '../../../lib/uuidv7.js';
+import {assessStoredMetricReceipt} from '../../integrations/domain/externalMetrics.js';
 import {usePrivatePagedRows} from '../../../shared/hooks/usePrivatePagedRows.js';
 const options={closed_sales_total:{label:'Ventas estimadas por periodo',source:'battlecruiser'},closed_jornada_sales:{label:'Ventas estimadas por jornada',source:'battlecruiser'},inventory_value:{label:'Valor de inventario',source:'battlecruiser'},payable_contact_total:{label:'Deuda pendiente por contacto',source:'cuevacoin'}};
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -25,6 +26,11 @@ function MetricsBody({profile,refreshKey,runAction,busy}){
  useEffect(()=>{let alive=true;setReceipts([]);setReceiptError(false);setReceiptReady(false);if(!online||profile.offlineOnly)return;supabase.from('external_metric_receipt').select(receiptFields).eq('owner_user_id',profile.id).order('received_at',{ascending:false}).order('id',{ascending:false}).limit(50).then(({data,error})=>{if(!alive)return;setReceiptError(Boolean(error));setReceipts(error?[]:data??[]);setReceiptReady(!error);},()=>{if(alive)setReceiptError(true);});return()=>{alive=false;};},[profile.id,profile.offlineOnly,online,refreshKey]);
  const ready=online&&!profile.offlineOnly&&!links.loading&&!criteria.loading&&!links.localError&&!criteria.localError&&receiptReady&&!receiptError;
  const selectedLink=links.rows.find(x=>x.id===selected);
+ const selectedCriterion=criteria.rows.find(x=>x.id===selectedLink?.success_criterion_id);
+ const currentReceipt=receipts.find(r=>r.link_id===selected&&r.period_start===from&&r.period_end===to);
+ const assessment=ready?assessStoredMetricReceipt(currentReceipt,selectedLink,selectedCriterion,{ownerId:profile.id,from,to,now:new Date().toISOString(),sourceReceiptVerified:true}):'unavailable';
+ const assessmentLabel={threshold_met:'El último recibo del periodo alcanza el umbral configurado. No completa la meta automáticamente.',threshold_not_met:'El último recibo del periodo aún no alcanza el umbral configurado.',historical:'Recibo histórico o criterio vencido; solicita una nueva lectura.',estimate:'Estimación de origen: no demuestra que el criterio esté cumplido.',different_period:'El recibo no corresponde al periodo seleccionado.',unavailable:'Sin evidencia vigente confirmada para este criterio y periodo.'}[assessment];
+
  function change(k,v){setForm(x=>({...x,[k]:v}));}
  function clear(){generation.current++;setWorking(false);setChallenge('');setReceipt('');setStatus('');}
  async function create(ev){ev.preventDefault();if(!ready||busy||working)return;
@@ -72,7 +78,7 @@ function MetricsBody({profile,refreshKey,runAction,busy}){
  <button className="button" type="button" disabled={working||busy||selectedLink.status!=='active'} onClick={()=>call('issue')}>Generar desafío</button>
  {challenge&&<><label>Desafío firmado (copiar en la página de autorización de origen) <textarea readOnly value={challenge}/></label><label>Recibo firmado de origen <textarea value={receipt} maxLength={24000} onChange={e=>setReceipt(e.target.value)}/></label><button className="button" type="button" disabled={working||busy||!receipt||selectedLink.status!=='active'} onClick={()=>call('redeem')}>Verificar recibo</button></>}
  <button className="button button-secondary" type="button" disabled={working||busy||selectedLink.status!=='active'} onClick={revoke}>Revocar vínculo</button>
- <h3>Recibos recientes (hasta 50 en la cuenta)</h3>{receipts.filter(r=>r.link_id===selected).length?receipts.filter(r=>r.link_id===selected).map(r=><p key={r.id}>{formatAmount(r.value_minor,r.unit)} · {r.period_start} – {r.period_end} · {r.quality==='source_reported_estimate'?'Estimación de origen':'Informado por fuente'} · {r.observed_at} · Histórico; no certifica por sí solo vigencia ni meta cumplida.</p>):<p>Sin recibos confirmados.</p>}</>}
+ <p role="status">{assessmentLabel}</p><h3>Recibos recientes (hasta 50 en la cuenta)</h3>{receipts.filter(r=>r.link_id===selected).length?receipts.filter(r=>r.link_id===selected).map(r=><p key={r.id}>{formatAmount(r.value_minor,r.unit)} · {r.period_start} – {r.period_end} · {r.quality==='source_reported_estimate'?'Estimación de origen':'Informado por fuente'} · {r.observed_at} · Histórico; no certifica por sí solo vigencia ni meta cumplida.</p>):<p>Sin recibos confirmados.</p>}</>}
  {status&&<p role="status">{status}</p>}
  </section>;
 }

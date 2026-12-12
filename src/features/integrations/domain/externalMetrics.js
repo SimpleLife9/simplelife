@@ -131,3 +131,23 @@ export function compareConnectedMetric(observation,criterion,{now,maxAgeMs,sourc
  }catch{}
  return 'unproven';
 }
+
+// Read-only evaluation of a receipt returned by the owner-isolated,
+// immutable receipt table. Never changes a goal or substitutes an estimate.
+// The selected period is explicit and must match the stored signed receipt.
+export function assessStoredMetricReceipt(receipt,link,criterion,{ownerId,from,to,now,maxAgeMs=86400000,sourceReceiptVerified=false}){
+ try{
+  if(sourceReceiptVerified!==true||!receipt||!link||!criterion||link.status!=='active'||criterion.status!=='active'||receipt.link_id!==link.id||receipt.owner_user_id!==ownerId||link.owner_user_id!==ownerId||criterion.owner_user_id!==ownerId||criterion.id!==link.success_criterion_id||receipt.unit!==link.unit||criterion.unit!==link.unit)return 'unavailable';
+  if(receipt.period_start!==from||receipt.period_end!==to||day(from)>day(to))return 'different_period';
+  const t=time(now),observed=time(receipt.observed_at),received=time(receipt.received_at);
+  if(!Number.isSafeInteger(maxAgeMs)||maxAgeMs<=0||maxAgeMs>86400000||observed>received||received>t||t-observed>maxAgeMs||(criterion.valid_until!=null&&day(criterion.valid_until)<day(now.slice(0,10))))return 'historical';
+  if(receipt.quality==='source_reported_estimate')return 'estimate';
+  if(receipt.quality!=='source_reported'||!['gte','lte'].includes(criterion.comparison))return 'unavailable';
+  const value=amountMinor(String(receipt.value_minor)),target=decimalMinor(criterion.target_value);
+  const scope=link.source_scope;
+  if(!scope||typeof scope!=='object'||!['battlecruiser','cuevacoin'].includes(link.source))return 'unavailable';
+  const obs={source:link.source,metric:link.metric,scope,unit:link.unit,minorUnitScale:2,period:{from,to},observedAt:receipt.observed_at,valueMinor:String(value),quality:receipt.quality};
+  const goal={...obs,targetMinor:String(target),comparison:criterion.comparison};
+  return compareConnectedMetric(obs,goal,{now,maxAgeMs,sourceReceiptVerified:true})==='satisfied'?'threshold_met':'threshold_not_met';
+ }catch{return 'unavailable';}
+}
