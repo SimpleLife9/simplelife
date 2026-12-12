@@ -3,6 +3,7 @@ import {supabase} from '../../lib/supabase.js';
 import {dateKeyInTimeZone,addDaysToDateKey} from '../../lib/date-time.js';
 import {usePrivatePagedRows} from '../../shared/hooks/usePrivatePagedRows.js';
 import {EvidencePanel} from './components/EvidencePanel.jsx';
+import {ExternalMetricsPanel} from './components/ExternalMetricsPanel.jsx';
 import {IndicatorPanel} from './components/IndicatorPanel.jsx';
 import {ReviewPressurePanel} from './components/ReviewPressurePanel.jsx';
 import {periodBounds,statisticsSummary} from './domain/statistics.js';
@@ -24,5 +25,5 @@ export function StatisticsPage(props){
  <h3>Tiempo transcurrido registrado</h3><p>{summary.time.minutes} min en intervalos cerrados del diario de ejecución · {summary.time.overlapMinutes} min solapados (contados una vez).</p>{Object.entries(summary.time.areas).map(([id,minutes])=><p key={id}>{areaName(id)}: {minutes} min</p>)}<small>Atribución por vínculos confirmados actuales; no reconstruye áreas históricas. {summary.time.openIntervals} intervalos abiertos y {summary.time.unpaired} transiciones sin par en el periodo, no acreditados. Tiempo transcurrido no garantiza trabajo efectivo. Reservas y duraciones estimadas no cuentan como ejecución.</small>
  <h3>Patrones de postergación</h3>{summary.repeated.length?summary.repeated.map(x=><p key={x.id}>{x.title} · {x.count} aplazamientos registrados. ¿Cambió la prioridad, el tiempo o los recursos?</p>):<p>No hay repetición registrada en este periodo.</p>}
  <h3>Estado actual (no reconstrucción histórica)</h3><p>{summary.currentPending} pendientes · {summary.currentBlocked} bloqueadas · {summary.currentOverdue} vencidas.</p>{summary.results.map(r=><p key={r.kind}>{labels[r.kind]}: {r.completed} de {r.total} con resultado registrado.</p>)}<p>Criterios activos: {summary.criteria.satisfied} demostrados de {summary.criteria.active}; {summary.criteria.review} necesitan revisar vigencia.</p></>}
- </section><ReviewPressurePanel {...props} tasks={tasks.rows} deferrals={deferrals.rows} sourceReady={ready} zone={zone} today={today} now={now}/><EvidencePanel {...props}/><IndicatorPanel {...props}/></div>;
+ </section><ReviewPressurePanel {...props} tasks={tasks.rows} deferrals={deferrals.rows} sourceReady={ready} zone={zone} today={today} now={now}/><EvidencePanel {...props}/><IndicatorPanel {...props}/><ExternalMetricsPanel {...props}/></div>;
 }

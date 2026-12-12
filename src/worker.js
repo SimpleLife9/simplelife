@@ -101,6 +101,20 @@ export default {
     const response = await env.ASSETS.fetch(request);
     const url = new URL(request.url);
 
+    // Only the dedicated, stateless authorization bridge may keep a
+    // cross-origin popup opener. Never relax the app or STT lab isolation.
+    if (["/sl11-connect","/sl11-connect.html","/sl11-connect.mjs","/sl11-connect.css","/sl11-window.mjs"].includes(url.pathname)) {
+      const headers = new Headers(response.headers);
+      headers.set("Cache-Control","no-store");
+      headers.set("Referrer-Policy","no-referrer");
+      if (["/sl11-connect","/sl11-connect.html"].includes(url.pathname)) {
+        headers.set("Cross-Origin-Opener-Policy","same-origin-allow-popups");
+        headers.set("Cross-Origin-Embedder-Policy","unsafe-none");
+        headers.set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+      }
+      return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+    }
+
     if (url.pathname === "/preview-provenance.json") {
       const headers = new Headers(response.headers);
       headers.set("Cache-Control", "no-store");
