@@ -1,0 +1,43 @@
+name: SL11 live consent route verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/sl11-window.mjs'
+      - 'src/features/integrations/domain/sl11-window.mjs'
+      - '.github/workflows/sl11-live-consent-routes.yml'
+permissions:
+  contents: read
+jobs:
+  verify-public-routes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify real source URLs without authentication or business access
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {popupUrl} from './public/sl11-window.mjs';
+          for (const [source,metric] of [['battlecruiser','inventory_value'],['cuevacoin','payable_contact_total']]) {
+            const req={flow:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',destination:'https://fixture-simplelife-inbox-p2-preview.robvg9.workers.dev',source,metric,unit:'CUP'};
+            const url=new URL(popupUrl(req));url.hash='';
+            const previous=await fetch(new URL('/sl11-consent.html',url),{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
+            console.log(source,'legacy route',previous.status,previous.headers.get('location'));
+            const actual=await fetch(url,{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
+            console.log(source,'canonical route',actual.status,actual.headers.get('location'));
+            assert.equal(actual.status,200,source+' canonical consent must not redirect');
+            const html=await actual.text();
+            assert.ok(html.includes('Conectar con SimpleLife')&&html.includes('sl11-consent.mjs'),source+' consent HTML not found');
+            for(const file of ['sl11-consent.mjs','sl11-window.mjs','sl11-consent-controller.mjs','sl11-consent.css']){
+              const asset=await fetch(new URL('/'+file,url),{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
+              assert.equal(asset.status,200,source+' '+file);
+              assert.ok((await asset.text()).length>0);
+            }
+          }
+          JS

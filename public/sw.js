@@ -1,4 +1,4 @@
-const CACHE_NAME = 'simplelife-shell-v13';
+const CACHE_NAME = 'simplelife-shell-v14';
 // Cloudflare's SPA asset handler redirects /index.html to /. Precache the
 // canonical root document, then store a separate /index.html alias below.
 const STT_LAB_DOCUMENT = '/experiments/stt-local/index.html';
@@ -87,7 +87,7 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin
-    || url.pathname.startsWith('/rest/')) return;
+    || url.pathname.startsWith('/rest/') || ['/sl11-connect','/sl11-connect.html','/sl11-connect.mjs','/sl11-connect.css','/sl11-window.mjs'].includes(url.pathname)) return;
 
   if (request.mode === 'navigate') {
     const navigationResponse = (async () => {
