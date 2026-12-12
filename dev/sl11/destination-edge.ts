@@ -7,20 +7,24 @@ const env=(name:string)=>Deno.env.get(name)||'';
 const hex=(s:string)=>{if(!/^(?:[0-9a-f]{2})+$/.test(s))throw Error('key_unavailable');return Uint8Array.from(s.match(/../g)!,v=>parseInt(v,16))};
 const privateKey=async(s:string)=>crypto.subtle.importKey('pkcs8',hex(s),'Ed25519',false,['sign']);
 const publicKey=async(s:string)=>crypto.subtle.importKey('raw',hex(s),'Ed25519',false,['verify']);
-const origin=env('SL11_PREVIEW_ORIGIN');
 const project=env('SUPABASE_URL');
-const allowed=()=>project===DEV&&env('SL11_DEV_ENABLED')==='true'&&/^https:\/\/[a-z0-9-]+-simplelife-inbox-p2-preview\.robvg9\.workers\.dev$/.test(origin);
-const cors={'access-control-allow-origin':origin,'access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'authorization,apikey,x-client-info,content-type','vary':'Origin','cache-control':'no-store'};
 Deno.serve(async req=>{
- if(!allowed()||req.headers.get('origin')!==origin)return new Response(null,{status:403});
+ if(project!==DEV)return new Response(null,{status:403});
+ const service=createClient(project,env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false}});
+ const config=await service.rpc('sl11_dev_config_v1');
+ const cfg=config.data,origin=cfg?.origin;
+ if(config.error||typeof origin!=='string'||!/^https:\/\/[a-z0-9-]+-simplelife-inbox-p2-preview\.robvg9\.workers\.dev$/.test(origin)||req.headers.get('origin')!==origin||!['fixture','real'].includes(cfg?.mode))return new Response(null,{status:403});
+ const cors={'access-control-allow-origin':origin,'access-control-allow-methods':'POST,OPTIONS','access-control-allow-headers':'authorization,apikey,x-client-info,content-type','vary':'Origin','cache-control':'no-store'};
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
  try{
-  const service=createClient(project,env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false,autoRefreshToken:false}});
-  const keys=JSON.parse(env('SL11_SOURCE_PUBLIC_KEYS'));
+  const keys=cfg.sourceKeys;
   const sourceKeys:Record<string,{keyId:string,publicKey:CryptoKey}>={};
-  for(const name of ['battlecruiser','cuevacoin'])if(keys[name])sourceKeys[name]={keyId:keys[name].keyId,publicKey:await publicKey(keys[name].publicKeyHex)};
+  for(const name of ['battlecruiser','cuevacoin'])if(keys?.[name]){
+   if(!/^[a-z0-9_-]{1,64}$/.test(keys[name].keyId)||!/^[a-f0-9]{64}$/.test(keys[name].publicKeyHex))throw Error('invalid_source_pin');
+   sourceKeys[name]={keyId:keys[name].keyId,publicKey:await publicKey(keys[name].publicKeyHex)};
+  }
   const handler=createDestinationHandler({origin,enabled:true,
-   authenticate:async (r:Request)=>{const auth=r.headers.get('authorization')||'';if(!/^Bearer \S+$/.test(auth))return null;const {data,error}=await service.auth.getUser(auth.slice(7));return error?null:data.user;},
+   authenticate:async (r:Request)=>{const auth=r.headers.get('authorization')||'';if(!/^Bearer \S+$/.test(auth))return null;const {data,error}=await service.auth.getUser(auth.slice(7));return error||!data.user||(cfg.mode==='fixture'&&data.user.id!==cfg.fixtureAuthUserId)?null:data.user;},
    serviceRpc:(name:string,args:Record<string,unknown>)=>service.rpc(name,args),
    destinationPrivateKey:await privateKey(env('SL11_DEST_PRIVATE_KEY_PKCS8_HEX')),
    destinationPublicKey:await publicKey(env('SL11_DEST_PUBLIC_KEY_HEX')),sourceKeys
