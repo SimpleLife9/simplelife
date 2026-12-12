@@ -2589,15 +2589,10 @@ test('Inbox can turn a reviewed capture into an Agenda Event with an owner-scope
   const source = 'Llamar al proveedor mañana a las diez';
   captures[0].content_original = source;
   captureParts[0].original_fragment = source;
-  const todayParts = new Intl.DateTimeFormat('en', {
-    timeZone: 'America/Havana', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date()).reduce((parts, item) => {
-    if (item.type !== 'literal') parts[item.type] = item.value;
-    return parts;
-  }, {});
-  const tomorrowDate = new Date(Date.UTC(Number(todayParts.year), Number(todayParts.month) - 1, Number(todayParts.day) + 1));
-  const expectedTomorrow = [tomorrowDate.getUTCFullYear(), String(tomorrowDate.getUTCMonth() + 1).padStart(2, '0'),
-    String(tomorrowDate.getUTCDate()).padStart(2, '0')].join('-');
+  // Freeze only the browser's wall clock. The instant is already December 12
+  // in UTC, but still December 11 in Havana; avoid comparing two ICU clocks.
+  await page.clock.setFixedTime(new Date('2026-12-12T02:00:00.000Z'));
+  const expectedTomorrow = '2026-12-12';
   await page.goto('/');
   await page.getByLabel('Correo electrónico').fill(authUser.email);
   await page.getByLabel('Contraseña').fill('not-a-real-password');
