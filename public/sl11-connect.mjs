@@ -28,5 +28,12 @@ if(!req||req.destination!==location.origin||typeof BroadcastChannel!=='function'
  });
  open.addEventListener('click',()=>{if(stage!=='ready'||terminal)return;try{peer=window.open(popupUrl(req),'_blank','popup,width=560,height=740')}catch{}if(!peer){status.textContent='Permite ventanas emergentes y vuelve a pulsar Continuar.';return}stage='selection';open.disabled=true;status.textContent='Selecciona el recurso y pulsa Autorizar lectura en '+name+'.';});
  cancel.addEventListener('click',()=>{if(!terminal){send('cancel');end('Conexión cancelada.',true)}window.close()});
- send('ready');
+ // Retry only the handshake. Never replay selections, approvals or receipts.
+ let attempts=0;
+ function announce(){
+  if(terminal||stage!=='waiting')return;
+  if(++attempts>12){end('SimpleLife no respondió. Cierra esta pestaña y vuelve a iniciar la conexión.');return;}
+  send('ready');setTimeout(announce,1000);
+ }
+ announce();
 }

@@ -4,11 +4,12 @@ import worker from '../../src/worker.js';
 import {bridgeUrl,channelName,pack} from '../../src/features/integrations/domain/sl11-window.mjs';
 const req={flow:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',destination:'https://fixture-simplelife-inbox-p2-preview.robvg9.workers.dev',source:'battlecruiser',metric:'inventory_value',unit:'CUP'};
 const selection={scope:{warehouseId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'},from:'2026-12-12',to:'2026-12-12'};
-test('isolated app authorizes via a non-isolated same-origin bridge without clipboard',async({page,context})=>{
+for(const dropReady of [false,true])test('isolated app authorizes via a non-isolated same-origin bridge without clipboard'+(dropReady?' after a lost handshake':''),async({page,context})=>{
  const main=`<!doctype html><button id="open">Conectar</button><p id="state"></p><script>
  const req=${JSON.stringify(req)},c=new BroadcastChannel(${JSON.stringify(channelName(req))});
+ let ignoreFirst=${dropReady};
  const send=(type,payload=null)=>c.postMessage({protocol:'sl11-window-v1',flow:req.flow,type,payload});
- c.onmessage=e=>{if(e.data.flow!==req.flow)return;if(e.data.type==='ready')send('ack');if(e.data.type==='selection'){document.querySelector('#state').textContent='selection received';send('challenge',{fixture:true});}if(e.data.type==='receipt'){document.querySelector('#state').textContent='receipt received';send('complete');}};
+ c.onmessage=e=>{if(e.data.flow!==req.flow)return;if(e.data.type==='ready'){if(ignoreFirst){ignoreFirst=false;return;}send('ack');}if(e.data.type==='selection'){document.querySelector('#state').textContent='selection received';send('challenge',{fixture:true});}if(e.data.type==='receipt'){document.querySelector('#state').textContent='receipt received';send('complete');}};
  document.querySelector('#open').onclick=()=>window.open(${JSON.stringify(bridgeUrl(req))},'_blank','popup');
  </script>`;
  const source=`<!doctype html><button id="authorize">Autorizar lectura</button><p id="state"></p><script>

@@ -6810,3 +6810,36 @@ test('SL10: local Qwen DEV result is shown only after source count verification 
   await expect(bridge.getByText('Qwen local verificó 3 registros mediante ARIA DEV.')).toHaveCount(0);
 });
 
+
+test('SL11 distinguishes verified, pending and unknown readings without requesting consent on load',async({page})=>{
+ await mockSupabaseSession(page);
+ const id='019a0000-0000-7000-8000-000000000115';
+ const headers={'access-control-allow-origin':'http://127.0.0.1:5173','access-control-allow-methods':'GET, OPTIONS','access-control-allow-headers':'apikey, authorization, content-type, x-client-info, x-supabase-api-version, prefer, range, range-unit','content-type':'application/json'};
+ const links=['inventory_value','closed_sales_total','payable_contact_total'].map((metric,i)=>({
+  id:id.slice(0,-1)+i,metric,owner_user_id:profile.id,status:'active',source:i===2?'cuevacoin':'battlecruiser',unit:i===2?'USD':'CUP'
+ }));
+ await page.route('**/rest/v1/external_metric_*',async route=>{
+  const req=route.request(),url=new URL(req.url());
+  if(req.method()==='OPTIONS')return route.fulfill({headers,status:204});
+  expect(req.method()).toBe('GET');
+  expect(url.searchParams.get('owner_user_id')).toBe('eq.'+profile.id);
+  if(url.pathname.endsWith('/external_metric_link'))return route.fulfill({headers,json:links});
+  const ids=url.searchParams.get('link_id')||'';
+  if(ids.includes(links[2].id))return route.fulfill({headers,status:403,json:{message:'unavailable'}});
+  return route.fulfill({headers,json:ids.includes(links[0].id)?[{link_id:links[0].id}]:[]});
+ });
+ await page.goto('/');
+ await page.getByLabel('Correo electrónico').fill(authUser.email);
+ await page.getByLabel('Contraseña').fill('not-a-real-password');
+ await page.getByRole('button',{name:'Iniciar sesión'}).click();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Más'}).click();
+ await page.getByRole('button',{name:'Estadísticas',exact:true}).click();
+ const panel=page.getByRole('region',{name:'Estado de las lecturas'});
+ await expect(panel.getByText('Recibo verificado',{exact:true})).toHaveCount(1);
+ await expect(panel.getByRole('alert')).toHaveText('No se pudo comprobar el recibo.');
+ await expect(panel.getByRole('button',{name:'Conectar Ventas estimadas por periodo · CUP'})).toHaveText('Sin recibo · Reintentar');
+ await expect(panel.getByRole('button',{name:'Conectar Deuda pendiente por contacto · EUR'})).toBeEnabled();
+ await page.setViewportSize({width:390,height:844});
+ await expect(panel).toBeVisible();
+ expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+});
