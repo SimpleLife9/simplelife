@@ -20,7 +20,9 @@ export function sameScope(a,b){return !!a&&!!b&&Object.keys(a).length===Object.k
 export function matchesChallenge(req,selection,c){return validSelection(req,selection)&&c?.audience==='simplelife-dev'&&c.source===req.source&&c.metric===req.metric&&c.unit===req.unit&&sameScope(c.scope,selection.scope)&&c.period?.from===selection.from&&c.period?.to===selection.to;}
 export function pack(req,type,payload=null){return {protocol:'sl11-window-v1',flow:req.flow,type,payload};}
 export function receive(event,peer,origin,req,type){const d=event.data;return !!peer&&event.source===peer&&event.origin===origin&&exact(d,['protocol','flow','type','payload'])&&d.protocol==='sl11-window-v1'&&d.flow===req.flow&&d.type===type;}
-export function popupUrl(req){if(!validRequest(req))throw Error('invalid_connection');return sourceOrigins[req.source]+'/sl11-consent.html#'+new URLSearchParams(req).toString();}
+// Cloudflare serves standalone HTML at its extensionless canonical route.
+// Avoid redirects intercepted by older source service workers during navigation.
+export function popupUrl(req){if(!validRequest(req))throw Error('invalid_connection');return sourceOrigins[req.source]+'/sl11-consent#'+new URLSearchParams(req).toString();}
 export function parsePopup(hash,source){try{const p=new URLSearchParams(hash.slice(1)),r=Object.fromEntries(p);return p.size===5&&r.source===source&&validRequest(r)?r:null;}catch{return null;}}
 
 // The app keeps its COOP/COEP isolation. A same-origin, narrowly scoped
