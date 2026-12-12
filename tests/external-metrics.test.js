@@ -54,7 +54,7 @@ test('owner-scoped stored receipt compares exact target and never promotes estim
  const ownerId=p,from='2026-12-11',to=from,now='2026-12-11T22:01:00Z';
  const link={id:v,owner_user_id:ownerId,success_criterion_id:other,source:'cuevacoin',metric:'payable_contact_total',source_scope:{contactId},unit:'CUP',status:'active'};
  const criterion={id:other,owner_user_id:ownerId,status:'active',unit:'CUP',comparison:'lte',target_value:'0.00',valid_until:null};
- const receipt={id:warehouseId,owner_user_id:ownerId,link_id:v,unit:'CUP',period_start:from,period_end:to,observed_at:observedAt,received_at:'2026-12-11T22:00:01Z',value_minor:'0',quality:'source_reported'};
+ const receipt={id:warehouseId,owner_user_id:ownerId,link_id:v,unit:'CUP',period_start:from,period_end:to,observed_at:'2026-12-11T22:00:00.123456+00:00',received_at:'2026-12-11T22:00:01.654321+00:00',value_minor:'0',quality:'source_reported'};
  const cfg={ownerId,from,to,now,sourceReceiptVerified:true};
  assert.equal(assessStoredMetricReceipt(receipt,link,criterion,cfg),'threshold_met');
  assert.equal(assessStoredMetricReceipt({...receipt,value_minor:'1'},link,criterion,cfg),'threshold_not_met');
