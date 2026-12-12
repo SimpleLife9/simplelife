@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../../lib/supabase.js';
 import {uuidv7} from '../../../lib/uuidv7.js';
-import {sourceOrigins,validSelection,sameScope,matchesChallenge,pack,receive,popupUrl} from '../../integrations/domain/sl11-window.mjs';
+import {validSelection,sameScope,matchesChallenge,pack,matchesMessage,channelName,bridgeUrl} from '../../integrations/domain/sl11-window.mjs';
 import {assessStoredMetricReceipt} from '../../integrations/domain/externalMetrics.js';
 import {usePrivatePagedRows} from '../../../shared/hooks/usePrivatePagedRows.js';
 const options={closed_sales_total:{label:'Ventas estimadas por periodo',source:'battlecruiser'},closed_jornada_sales:{label:'Ventas estimadas por jornada',source:'battlecruiser'},inventory_value:{label:'Valor de inventario',source:'battlecruiser'},payable_contact_total:{label:'Deuda pendiente por contacto',source:'cuevacoin'}};
@@ -23,7 +23,7 @@ function MetricsBody({profile,refreshKey,runAction,busy}){
  const [receipts,setReceipts]=useState([]),[receiptError,setReceiptError]=useState(false),[receiptReady,setReceiptReady]=useState(false),[form,setForm]=useState(initial),[selected,setSelected]=useState(''),[from,setFrom]=useState(today),[to,setTo]=useState(today),[status,setStatus]=useState(''),[working,setWorking]=useState(false);
  const generation=useRef(0),flow=useRef(null);
  const [online,setOnline]=useState(()=>navigator.onLine);
- useEffect(()=>{const change=()=>setOnline(navigator.onLine);window.addEventListener('online',change);window.addEventListener('offline',change);return()=>{window.removeEventListener('online',change);window.removeEventListener('offline',change);generation.current++;stopFlow(false);};},[]);
+ useEffect(()=>{const change=()=>setOnline(navigator.onLine);window.addEventListener('online',change);window.addEventListener('offline',change);return()=>{window.removeEventListener('online',change);window.removeEventListener('offline',change);generation.current++;stopFlow();};},[]);
  useEffect(()=>{let alive=true;setReceipts([]);setReceiptError(false);setReceiptReady(false);if(!online||profile.offlineOnly)return;supabase.from('external_metric_receipt').select(receiptFields).eq('owner_user_id',profile.id).order('received_at',{ascending:false}).order('id',{ascending:false}).limit(50).then(({data,error})=>{if(!alive)return;setReceiptError(Boolean(error));setReceipts(error?[]:data??[]);setReceiptReady(!error);},()=>{if(alive)setReceiptError(true);});return()=>{alive=false;};},[profile.id,profile.offlineOnly,online,refreshKey]);
  const ready=online&&!profile.offlineOnly&&!links.loading&&!criteria.loading&&!links.localError&&!criteria.localError&&receiptReady&&!receiptError;
  const selectedLink=links.rows.find(x=>x.id===selected);
@@ -33,25 +33,27 @@ function MetricsBody({profile,refreshKey,runAction,busy}){
  const assessmentLabel={threshold_met:'El último recibo del periodo alcanza el umbral configurado. No completa la meta automáticamente.',threshold_not_met:'El último recibo del periodo aún no alcanza el umbral configurado.',historical:'Recibo histórico o criterio vencido; solicita una nueva lectura.',estimate:'Estimación de origen: no demuestra que el criterio esté cumplido.',different_period:'El recibo no corresponde al periodo seleccionado.',unavailable:'Sin evidencia vigente confirmada para este criterio y periodo.'}[assessment];
 
  function change(k,v){setForm(x=>({...x,[k]:v}));}
- function stopFlow(close=true){const f=flow.current;if(!f)return;flow.current=null;clearTimeout(f.timer);window.removeEventListener('message',f.handler);if(close)try{f.peer.close()}catch{}}
+ function stopFlow(close=true){const f=flow.current;if(!f)return;flow.current=null;clearTimeout(f.timer);if(close)try{f.channel.postMessage(pack(f.req,'cancel'))}catch{}f.channel.close();}
  function clear(){generation.current++;stopFlow();setWorking(false);setStatus('');}
  function connect(ev,existing=null){
   ev.preventDefault();if(!ready||busy||working||flow.current)return;
   const chosen=criteria.rows.find(x=>x.id===(existing?.success_criterion_id||form.criterion)&&x.status==='active'&&x.unit===(existing?.unit||form.unit)&&['gte','lte'].includes(x.comparison));
   const metric=existing?.metric||form.metric,o=options[metric],unit=existing?.unit||form.unit;
   if(!o||!chosen||existing&&existing.status!=='active'){setStatus('Selecciona un criterio activo con la misma moneda.');return}
-  let req,peer;try{req={flow:crypto.randomUUID(),destination:location.origin,source:o.source,metric,unit};peer=window.open(popupUrl(req),'_blank','popup,width=560,height=740');}catch{}
-  if(!peer){setStatus('Permite abrir la ventana de autorización y vuelve a pulsar Conectar.');return}
-  const f={req,peer,stage:'selection',linkId:null,challenge:null,selection:null,handler:null,timer:null};
-  flow.current=f;setWorking(true);setStatus('Selecciona el recurso en la ventana de origen y pulsa Autorizar lectura.');
+  let req,channel,peer;try{req={flow:crypto.randomUUID(),destination:location.origin,source:o.source,metric,unit};channel=new BroadcastChannel(channelName(req));peer=window.open(bridgeUrl(req),'_blank','popup,width=560,height=740');}catch{}
+  if(!peer||!channel){channel?.close();setStatus('Permite abrir la ventana de autorización y vuelve a pulsar Conectar.');return}
+  const f={req,channel,stage:'selection',bridgeReady:false,linkId:null,challenge:null,selection:null,handler:null,timer:null};
+  flow.current=f;setWorking(true);setStatus('Abre la aplicación de origen desde la ventana de conexión y autoriza la lectura.');
   const active=()=>flow.current===f;
-  const send=(type,payload=null)=>peer.postMessage(pack(req,type,payload),sourceOrigins[req.source]);
+  const send=(type,payload=null)=>channel.postMessage(pack(req,type,payload));
   const finish=(message,{notify='error',close=false}={})=>{if(!active())return;if(notify)try{send(notify)}catch{}stopFlow(close);setWorking(false);setStatus(message);};
   f.handler=async e=>{
    if(!active())return;
-   if(receive(e,peer,sourceOrigins[req.source],req,'cancel')){finish('Conexión cancelada. No se ha confirmado una lectura.',{notify:null,close:true});return}
-   if(receive(e,peer,sourceOrigins[req.source],req,'error')){finish('La fuente no confirmó la lectura. Puedes volver a intentarlo.',{notify:null});return}
-   if(receive(e,peer,sourceOrigins[req.source],req,'selection')&&f.stage==='selection'){
+   if(matchesMessage(e.data,req,'ready')){f.bridgeReady=true;send('ack');return}
+   if(!f.bridgeReady)return;
+   if(matchesMessage(e.data,req,'cancel')){finish('Conexión cancelada. No se ha confirmado una lectura.',{notify:null,close:true});return}
+   if(matchesMessage(e.data,req,'error')){finish('La fuente no confirmó la lectura. Puedes volver a intentarlo.',{notify:null});return}
+   if(matchesMessage(e.data,req,'selection')&&f.stage==='selection'){
     const s=e.data.payload;f.stage='issuing';
     try{
      if(!validSelection(req,s)||s.to>today()||existing&&!sameScope(existing.source_scope,s.scope))throw Error('invalid_scope');
@@ -66,7 +68,7 @@ function MetricsBody({profile,refreshKey,runAction,busy}){
     }catch{finish('No se pudo preparar la lectura autorizada. Comprueba el criterio, periodo y recurso.');}
     return;
    }
-   if(receive(e,peer,sourceOrigins[req.source],req,'receipt')&&f.stage==='receipt'){
+   if(matchesMessage(e.data,req,'receipt')&&f.stage==='receipt'){
     f.stage='redeeming';
     try{
      const envelope=e.data.payload;
@@ -77,7 +79,7 @@ function MetricsBody({profile,refreshKey,runAction,busy}){
     }catch{finish('La lectura no fue confirmada. No se registró un valor sin verificar.');}
    }
   };
-  window.addEventListener('message',f.handler);
+  channel.addEventListener('message',f.handler);
   f.timer=setTimeout(()=>finish('La conexión caducó. Pulsa Conectar para volver a intentarlo.',{close:true}),10*60*1000);
  }
  async function revoke(){if(!ready||!selectedLink||working||busy||selectedLink.status!=='active')return;clear();

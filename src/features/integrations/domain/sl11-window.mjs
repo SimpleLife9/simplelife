@@ -22,3 +22,10 @@ export function pack(req,type,payload=null){return {protocol:'sl11-window-v1',fl
 export function receive(event,peer,origin,req,type){const d=event.data;return !!peer&&event.source===peer&&event.origin===origin&&exact(d,['protocol','flow','type','payload'])&&d.protocol==='sl11-window-v1'&&d.flow===req.flow&&d.type===type;}
 export function popupUrl(req){if(!validRequest(req))throw Error('invalid_connection');return sourceOrigins[req.source]+'/sl11-consent.html#'+new URLSearchParams(req).toString();}
 export function parsePopup(hash,source){try{const p=new URLSearchParams(hash.slice(1)),r=Object.fromEntries(p);return p.size===5&&r.source===source&&validRequest(r)?r:null;}catch{return null;}}
+
+// The app keeps its COOP/COEP isolation. A same-origin, narrowly scoped
+// bridge uses BroadcastChannel (plain objects only) to communicate across
+// browsing-context groups; the bridge verifies the external WindowProxy.
+export function channelName(req){if(!validRequest(req))throw Error('invalid_connection');return 'sl11-connect:'+req.flow;}
+export function matchesMessage(d,req,type){return exact(d,['protocol','flow','type','payload'])&&d.protocol==='sl11-window-v1'&&d.flow===req.flow&&d.type===type;}
+export function bridgeUrl(req){if(!validRequest(req))throw Error('invalid_connection');return req.destination+'/sl11-connect.html#'+new URLSearchParams(req).toString();}
