@@ -6812,7 +6812,8 @@ test('SL10: local Qwen DEV result is shown only after source count verification 
 
 
 test('SL11 distinguishes verified, pending and unknown readings without requesting consent on load',async({page})=>{
- await mockSupabaseSession(page);
+ const indicator={id:'019a0000-0000-7000-8000-000000001231',owner_user_id:profile.id,title:'Disponible',status:'active',unit:'CUP'};
+ await mockSupabaseSession(page,{indicator_definition:[indicator,{...indicator,id:'019a0000-0000-7000-8000-000000001232',title:'Otra moneda',unit:'USD'}]});
  const id='019a0000-0000-7000-8000-000000000115';
  const headers={'access-control-allow-origin':'http://127.0.0.1:5173','access-control-allow-methods':'GET, OPTIONS','access-control-allow-headers':'apikey, authorization, content-type, x-client-info, x-supabase-api-version, prefer, range, range-unit','content-type':'application/json'};
  const links=['inventory_value','closed_sales_total','payable_contact_total'].map((metric,i)=>({
@@ -6842,4 +6843,12 @@ test('SL11 distinguishes verified, pending and unknown readings without requesti
  await page.setViewportSize({width:390,height:844});
  await expect(panel).toBeVisible();
  expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await page.getByRole('region',{name:'Métricas externas',exact:true}).getByRole('combobox',{name:'Vínculo'}).selectOption(links[0].id);
+ const association=page.getByRole('region',{name:'Indicador asociado'});
+ const choose=association.getByRole('combobox');
+ await expect(choose.locator('option')).toHaveCount(2);
+ await expect(association.getByRole('button',{name:'Vincular indicador'})).toBeDisabled();
+ await choose.selectOption(indicator.id);
+ await expect(association.getByRole('button',{name:'Vincular indicador'})).toBeEnabled();
+ await expect(association.getByText(/Otra moneda/)).toHaveCount(0);
 });

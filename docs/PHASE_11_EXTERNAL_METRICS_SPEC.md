@@ -36,3 +36,8 @@ The owner authorized read-only access in each source. SimpleLife DEV verified an
 - Durable transport was explicitly approved for this single profile. Migrations 20261212180256, 20261212180257 and 20261212180258 pin both source keys, destination, mode and active profile. Migration 20261212212052 selected the accepted DEV origin. A new verified deployment requires an atomic origin and binding change. Per-read consent, challenge expiry, owner isolation and revocation still apply.
 - Rollback: disable the destination first, then disable the source connectors. Restore the previously verified client and pin as a pair before reopening. Keep the receipt ledger, revoked links and spent challenges intact. Do not reapply bootstrap SQL to the live databases.
 - Separate branch CI, integration, post-merge regression and final manual validation must be recorded in the PR and [Anexo 142](https://app.notion.com/p/41efeb355ec18137a1a0edb81f229554). No production release of SimpleLife or activation of ARIA is included.
+
+### Asociación opcional con un indicador
+
+Cada vínculo permite elegir un indicador activo del mismo propietario y moneda. Se guarda únicamente la relación en external_metric_indicator. No se crea una observación ni se cambia una meta. El cliente puede retirar su asociación, incluso si revocó la lectura. La clave primaria impide duplicarla. El control de acceso en Supabase deniega vínculos revocados, indicadores retirados y cambios de propietario o divisa.
+En DEV, aplicar dev/sl11/indicator-link.sql después del esquema de vínculos y ejecutar dev/sl11/indicator-link.test.sql con rollback. Para revertir, ocultar el selector y revocar al rol authenticated los permisos sobre la tabla de asociación. Preservar recibos y relaciones.
