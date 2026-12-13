@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createAriaClient,canonicalSimpleLifeRequest} from '../dev/sl10-r/aria-client.mjs';
+import {canonicalRevocation,createAriaClient,canonicalSimpleLifeRequest} from '../dev/sl10-r/aria-client.mjs';
 const uid='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',gid='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',rid='cccccccc-cccc-4ccc-8ccc-cccccccccccc',now='2026-12-11T23:00:00.000Z',origin='https://simplelife-dev.example.invalid';
 const post=(body,where=origin)=>new Request(origin,{method:'POST',headers:{origin:where,'content-type':'application/json'},body:JSON.stringify(body)});
 async function setup(){
@@ -28,4 +28,32 @@ test('agenda is opt-in and a revoked binding suppresses an in-flight answer',asy
   const res=await h(post({message:'Agenda',scope:'agenda',consent:true}));
   assert.equal(res.status,revoked?403:200);assert.equal(reads,2);
  }
+});
+
+test('remote revocation signs only disabled server-owned grants and checks the acknowledgement',async()=>{
+ const {opts}=await setup(),body={action:'sync_revocation'};
+ let calls=0;
+ const key=await crypto.subtle.generateKey('Ed25519',true,['sign','verify']);
+ let mismatch=false;
+ const config={...opts,privateKey:key.privateKey,revokedBinding:async actor=>actor===uid?{grantId:gid,subject:'a'.repeat(64)}:null,
+  fetchImpl:async(url,request)=>{
+   calls++;
+   assert.ok(url.endsWith('/integrations/simplelife/revoke'));
+   assert.equal(request.credentials,'omit');assert.equal(request.redirect,'error');
+   assert.deepEqual(Object.keys(request.headers),['content-type']);
+   const {request:p,signature}=JSON.parse(request.body);
+   assert.equal(p.grantId,gid);assert.equal(p.action,'revoke');
+   const payload=canonicalRevocation(p,now);
+   assert.deepEqual(payload,[1,'simplelife-dev','aria-dev','revoke',gid,'a'.repeat(64),rid,now,'2026-12-11T23:01:00.000Z']);
+   assert.ok(await crypto.subtle.verify('Ed25519',key.publicKey,Buffer.from(signature,'hex'),new TextEncoder().encode(JSON.stringify(payload))));
+   return Response.json({revoked:true,requestId:mismatch?uid:rid});
+  }};
+ const h=createAriaClient(config);
+ assert.ok((await h(post({...body,grantId:gid}))).status>=400);
+ assert.equal((await createAriaClient({...config,revokedBinding:async()=>null})(post(body))).status,403);
+ assert.equal(calls,0);
+ assert.deepEqual(await (await h(post(body))).json(),{revoked:true});
+ mismatch=true;
+ assert.equal((await h(post(body))).status,403);
+ assert.equal(calls,2);
 });

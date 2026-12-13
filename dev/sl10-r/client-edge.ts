@@ -16,6 +16,7 @@ Deno.serve(async req=>{
   const handler=createAriaClient({enabled:true,projectUrl:project,origin,
    authenticate:async (r:Request)=>{const token=r.headers.get('authorization')||'';if(!/^Bearer \S+$/.test(token))return null;const {data,error}=await sb.auth.getUser(token.slice(7));return error?null:data.user;},
    prepare:async (id:string,scope:string)=>{const {data,error}=await sb.rpc('sl10r_prepare_aria_request',{p_auth_user_id:id,p_scope:scope});return error?null:data;},
+   revokedBinding:async (id:string)=>{const {data,error}=await sb.rpc('sl10r_revoked_binding_v1',{p_auth_user_id:id});return error?null:data;},
    privateKey:await crypto.subtle.importKey('pkcs8',hex(env('SL10R_DEV_PRIVATE_KEY_PKCS8_HEX')),'Ed25519',false,['sign'])
   });
   const response=await handler(req);const headers=new Headers(response.headers);for(const [k,v] of Object.entries(cors))headers.set(k,v);
