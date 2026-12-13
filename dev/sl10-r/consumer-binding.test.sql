@@ -1,0 +1,26 @@
+BEGIN;
+INSERT INTO auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a10','00000000-0000-0000-0000-000000000000','authenticated','authenticated','sl10r-a@example.invalid','',now(),'{"provider":"email","providers":["email"]}','{}'),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0a10','00000000-0000-0000-0000-000000000000','authenticated','authenticated','sl10r-b@example.invalid','',now(),'{"provider":"email","providers":["email"]}','{}');
+INSERT INTO public.user_profile(id,auth_user_id,display_name) VALUES('019a0000-0000-7000-8000-000000001a10','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a10','Fixture A'),('019a0000-0000-7000-8000-000000002a10','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0a10','Fixture B');
+INSERT INTO private.aria_dev_qa_profile(owner_user_id) VALUES('019a0000-0000-7000-8000-000000001a10');
+INSERT INTO private.aria_consumer_binding_v1(owner_user_id,grant_id,subject,scopes,enabled,expires_at) VALUES('019a0000-0000-7000-8000-000000001a10','cccccccc-cccc-4ccc-8ccc-cccccccc0a10',repeat('a',64),ARRAY['none','tasks'],true,clock_timestamp()+interval '1 hour');
+INSERT INTO public.task(id,owner_user_id,created_by_user_id,action,status) VALUES('019a0000-0000-7000-8000-000000003a10','019a0000-0000-7000-8000-000000001a10','019a0000-0000-7000-8000-000000001a10','Synthetic A','todo'),('019a0000-0000-7000-8000-000000004a10','019a0000-0000-7000-8000-000000002a10','019a0000-0000-7000-8000-000000002a10','Synthetic B','todo');
+SET LOCAL ROLE service_role;
+DO $$ DECLARE j jsonb;BEGIN
+ j=public.sl10r_prepare_aria_request('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a10','tasks');
+ IF j->'context' IS DISTINCT FROM '{"scope":"tasks","count":1,"truncated":false}'::jsonb THEN RAISE EXCEPTION 'incorrect isolated count';END IF;
+ IF public.sl10r_prepare_aria_request('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a10','none')->'context' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'unrequested context';END IF;
+ BEGIN PERFORM public.sl10r_prepare_aria_request('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0a10','tasks');RAISE EXCEPTION 'peer accepted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.sl10r_prepare_aria_request('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a10','goals');RAISE EXCEPTION 'scope accepted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $$;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0a10"}',true);
+DO $$ BEGIN IF public.sl10r_revoke_aria_binding() THEN RAISE EXCEPTION 'peer revoke';END IF;IF has_function_privilege('authenticated','public.sl10r_prepare_aria_request(uuid,text)','execute') THEN RAISE EXCEPTION 'service authority exposed';END IF;END $$;
+SELECT set_config('request.jwt.claims','{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a10"}',true);
+DO $$ BEGIN IF NOT public.sl10r_revoke_aria_binding() THEN RAISE EXCEPTION 'owner revoke failed';END IF;END $$;
+RESET ROLE;
+SET LOCAL ROLE service_role;
+DO $$ BEGIN BEGIN PERFORM public.sl10r_prepare_aria_request('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0a10','tasks');RAISE EXCEPTION 'revoked binding accepted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $$;
+RESET ROLE;
+SELECT 'SL10R client binding rollback PASS' AS status;
+ROLLBACK;

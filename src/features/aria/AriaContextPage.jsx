@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase.js';
 import { TaskReview } from './TaskReview.jsx';
+import { CanonicalAriaPanel } from './CanonicalAriaPanel.jsx';
 import { AriaDevContext } from './AriaDevContext.jsx';
 import { LocalContextAssistant } from './LocalContextAssistant.jsx';
 
@@ -89,6 +90,7 @@ export function AriaContextPage({ profile, onOpen }) {
     </section>}
     {scope && rows !== null && !error && <LocalContextAssistant key={'local:'+profile.id+':'+scope} label={sources[scope].label} titles={rows.map(sources[scope].title)} />}
     {scope && <AriaDevContext key={profile.id+':'+scope} scope={scope} />}
+    <CanonicalAriaPanel profile={profile} scope={scope} />
     <TaskReview key={profile.id} owner={profile.id} />
   </section>;
 }
